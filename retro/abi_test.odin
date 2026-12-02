@@ -1,0 +1,47 @@
+package retro
+
+import "core:fmt"
+import "core:strconv"
+import "core:strings"
+import "core:testing"
+
+// parse_kv turns "name value" lines into a map.
+parse_kv :: proc(out: string) -> map[string]i64 {
+	m := make(map[string]i64, allocator = context.temp_allocator)
+	it := out
+	for line in strings.split_lines_iterator(&it) {
+		sp := strings.last_index_byte(line, ' ')
+		if sp < 0 {continue}
+		v, _ := strconv.parse_i64(line[sp + 1:])
+		m[line[:sp]] = v
+	}
+	return m
+}
+
+@(test)
+constants_match_c :: proc(t: ^testing.T) {
+	b := strings.builder_make(context.temp_allocator)
+	fmt.sbprint(&b, "int main(void){\n")
+	for c in CONSTANT_CASES {
+		fmt.sbprintf(&b, "printf(\"%s %%lld\\n\", (long long)(%s));\n", c.c_name, c.c_name)
+	}
+	fmt.sbprint(&b, "printf(\"SUBCLASS %lld\\n\", (long long)RETRO_DEVICE_SUBCLASS(1, 2));\n")
+	fmt.sbprint(&b, "printf(\"SENSOR %lld\\n\", (long long)RETRO_SENSOR_SUBDEVICE(3, 5));\n")
+	fmt.sbprint(&b, "printf(\"HWFB %lld\\n\", (long long)((uintptr_t)RETRO_HW_FRAME_BUFFER_VALID == (uintptr_t)-1));\n")
+	fmt.sbprint(&b, "return 0;}\n")
+
+	out, ok := c_run(t, strings.to_string(b))
+	if !ok {
+		fmt.println("no C compiler; skipping")
+		return
+	}
+	got := parse_kv(out)
+	for c in CONSTANT_CASES {
+		v, found := got[c.c_name]
+		testing.expectf(t, found && v == c.value, "%s: C=%d odin=%d", c.c_name, v, c.value)
+	}
+	testing.expect_value(t, got["SUBCLASS"], i64(device_subclass(1, 2)))
+	testing.expect_value(t, got["SENSOR"], i64(sensor_subdevice(3, 5)))
+	testing.expect_value(t, got["HWFB"], i64(1))
+	testing.expect_value(t, HW_FRAME_BUFFER_VALID, ~uintptr(0))
+}
