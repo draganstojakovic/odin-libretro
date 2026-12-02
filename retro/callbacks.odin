@@ -111,7 +111,7 @@ Perf_Get_Time_Usec_Proc :: proc "c" () -> Time
 
 Perf_Get_Counter_Proc :: proc "c" () -> Perf_Tick
 
-Get_Cpu_Features_Proc :: proc "c" () -> u64
+Get_CPU_Features_Proc :: proc "c" () -> u64
 
 Perf_Log_Proc :: proc "c" ()
 
@@ -133,7 +133,7 @@ Camera_Lifetime_Status_Proc :: proc "c" ()
 
 Camera_Frame_Raw_Framebuffer_Proc :: proc "c" (buffer: [^]u32, width: c.uint, height: c.uint, pitch: c.size_t)
 
-Camera_Frame_Opengl_Texture_Proc :: proc "c" (texture_id: c.uint, texture_target: c.uint, affine: [^]f32)
+Camera_Frame_OPENGL_Texture_Proc :: proc "c" (texture_id: c.uint, texture_target: c.uint, affine: [^]f32)
 
 Camera_Frame_Planar_Proc :: proc "c" (frame: ^Camera_Planar_Frame)
 

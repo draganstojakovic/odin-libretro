@@ -3,7 +3,9 @@
 Odin bindings for [libretro](https://www.libretro.com/) (`libretro.h`, API v1) and a small
 `core:dynlib` loader that opens a core (`.so` / `.dylib` / `.dll`) and drives it.
 
-Package `retro` lives in `retro/`. Prefixes are dropped: `retro_system_info` is `retro.System_Info`,
+Package `retro` lives in `retro/`. Naming: types are `Ada_Case` with acronyms upper-cased (`HW_Render_Callback`,
+`HDR_Metadata`); enum members follow the same rule and any token with a digit is upper-case (`HW_Context_Type.OPENGLES2`,
+`.OPENGL_Core`); struct fields keep the C names, lower-cased (`refresh_min_mhz`). Prefixes are dropped: `retro_system_info` is `retro.System_Info`,
 `RETRO_ENVIRONMENT_SET_PIXEL_FORMAT` is `retro.ENVIRONMENT_SET_PIXEL_FORMAT`, callback types end in `_Proc`.
 
 ```odin

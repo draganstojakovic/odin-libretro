@@ -276,8 +276,8 @@ HW_Render_Interface_Type :: enum c.int {
 	D3D10 = 2,
 	D3D11 = 3,
 	D3D12 = 4,
-	Gskit_PS2 = 5,
-	Rsx = 6,
+	GSKIT_PS2 = 5,
+	RSX = 6,
 	DEKO3D = 7,
 }
 
@@ -311,7 +311,7 @@ Sensor_Action :: enum c.int {
 }
 
 Camera_Buffer :: enum c.int {
-	Opengl_Texture = 0,
+	OPENGL_Texture = 0,
 	Raw_Framebuffer = 1,
 	Planar = 2,
 }
@@ -323,17 +323,17 @@ Rumble_Effect :: enum c.int {
 
 HW_Context_Type :: enum c.int {
 	None = 0,
-	Opengl = 1,
+	OPENGL = 1,
 	OPENGLES2 = 2,
-	Opengl_Core = 3,
+	OPENGL_Core = 3,
 	OPENGLES3 = 4,
-	Opengles_Version = 5,
+	OPENGLES_Version = 5,
 	Vulkan = 6,
 	D3D11 = 7,
 	D3D10 = 8,
 	D3D12 = 9,
 	D3D9 = 10,
-	Rsx = 11,
+	RSX = 11,
 	DEKO3D = 12,
 }
 

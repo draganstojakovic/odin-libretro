@@ -45,7 +45,8 @@ with open("retro/constants_table_test.odin", "w") as f:
 print(len(out), "constants")
 
 # ---- enums ----
-ACRONYMS = {"vr", "hw", "av", "gpu", "api"}
+# Tokens that are upper-cased in type and member names; any token containing a digit is too.
+ACRONYMS = {"vr", "hw", "av", "gpu", "api", "cpu", "hdr", "opengl", "opengles", "gskit", "rsx"}
 UPPER_MEMBERS = {"key", "mod"}  # key / modifier names stay SCREAMING like the C names
 RENAME_MEMBER = {"0RGB1555": "RGB1555"}  # identifiers cannot start with a digit
 
@@ -57,7 +58,8 @@ def member_name(m, upper):
     if upper:
         m = m.upper()
     else:
-        m = "_".join(p if any(c.isdigit() for c in p) else p.capitalize() for p in m.split("_"))
+        m = "_".join(p.upper() if any(c.isdigit() for c in p) or p.lower() in ACRONYMS else p.capitalize()
+                     for p in m.split("_"))
     return "_" + m if m[0].isdigit() else m
 
 nodoc = re.sub(r"//.*", "", re.sub(r"/\*.*?\*/", "", src, flags=re.S))
@@ -247,7 +249,7 @@ with open("retro/structs.odin", "w") as f:
         fields = parse_fields(body)
         f.write(f"\n{oname} :: struct {{\n")
         for n, t in fields:
-            f.write(f"\t{esc(n)}: {t},\n")
+            f.write(f"\t{esc(n.lower())}: {t},\n")
         f.write("}\n")
         struct_cases.append((c, oname, fields))
 
@@ -259,7 +261,7 @@ with open("retro/structs_table_test.odin", "w") as f:
     for c, o, fields in struct_cases:
         f.write(f'\t{{"struct {c}", size_of({o}), align_of({o}), {{\n')
         for n, _ in fields:
-            f.write(f'\t\t{{"{n}", offset_of({o}, {esc(n)})}},\n')
+            f.write(f'\t\t{{"{n}", offset_of({o}, {esc(n.lower())})}},\n')
         f.write("\t}},\n")
     f.write("}\n")
 # Independent counts: a miss here means the parsers above dropped something.

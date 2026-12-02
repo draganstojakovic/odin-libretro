@@ -12,7 +12,7 @@ VFS_Copy_Handle :: struct {}
 VFS_Dir_Handle :: struct {}
 VFS_File_Handle :: struct {}
 
-Hdr_Metadata :: struct {
+HDR_Metadata :: struct {
 	version: c.uint,
 	size: c.uint,
 	output_mode: c.uint,
@@ -35,8 +35,8 @@ Display_Geometry :: struct {
 	native_height: c.uint,
 	width_mm: c.uint,
 	height_mm: c.uint,
-	refresh_min_mHz: c.uint,
-	refresh_max_mHz: c.uint,
+	refresh_min_mhz: c.uint,
+	refresh_max_mhz: c.uint,
 }
 
 Display_Color_Caps :: struct {
@@ -53,7 +53,7 @@ Display_Metadata :: struct {
 	version: c.uint,
 	size: c.uint,
 	geo: Display_Geometry,
-	hdr: Hdr_Metadata,
+	hdr: HDR_Metadata,
 	caps: Display_Color_Caps,
 }
 
@@ -403,7 +403,7 @@ Perf_Counter :: struct {
 
 Perf_Callback :: struct {
 	get_time_usec: Perf_Get_Time_Usec_Proc,
-	get_cpu_features: Get_Cpu_Features_Proc,
+	get_cpu_features: Get_CPU_Features_Proc,
 	get_perf_counter: Perf_Get_Counter_Proc,
 	perf_register: Perf_Register_Proc,
 	perf_start: Perf_Start_Proc,
@@ -433,7 +433,7 @@ Camera_Callback :: struct {
 	start: Camera_Start_Proc,
 	stop: Camera_Stop_Proc,
 	frame_raw_framebuffer: Camera_Frame_Raw_Framebuffer_Proc,
-	frame_opengl_texture: Camera_Frame_Opengl_Texture_Proc,
+	frame_opengl_texture: Camera_Frame_OPENGL_Texture_Proc,
 	initialized: Camera_Lifetime_Status_Proc,
 	deinitialized: Camera_Lifetime_Status_Proc,
 	frame_planar: Camera_Frame_Planar_Proc,

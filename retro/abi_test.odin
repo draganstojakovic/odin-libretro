@@ -214,3 +214,19 @@ header_coverage_is_exact :: proc(t: ^testing.T) {
 	for name in PROC_TYPEDEF_NAMES {table[name] = true}
 	expect_same_set(t, "callback typedef", procs, table)
 }
+
+// The casing rules are part of the public API: pin a few identifiers.
+@(test)
+naming_rules :: proc(t: ^testing.T) {
+	testing.expect_value(t, int(HW_Context_Type.OPENGLES2), 2)
+	testing.expect_value(t, int(HW_Context_Type.OPENGL_Core), 3)
+	testing.expect_value(t, int(HW_Context_Type.DEKO3D), 12)
+	testing.expect_value(t, int(HW_Context_Type.Vulkan), 6)
+	testing.expect_value(t, int(Pixel_Format.XRGB8888), 1)
+	testing.expect_value(t, int(Key.A), 97)
+	g: Display_Geometry
+	g.refresh_min_mhz = 1
+	h: HDR_Metadata
+	p: Get_CPU_Features_Proc
+	testing.expect(t, g.refresh_min_mhz == 1 && h.version == 0 && p == nil)
+}
