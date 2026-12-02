@@ -197,6 +197,7 @@ dummy_core_bad_api_version :: proc(t: ^testing.T) {
 
 	core, err := load_core(lib)
 	testing.expect_value(t, err, Load_Error.Bad_API_Version)
+	testing.expect_value(t, core.api_version_got, 2)
 	testing.expect(t, core.__handle == nil && core.run == nil && core.api_version == nil)
 }
 
@@ -215,5 +216,27 @@ dummy_core_optional_controller_port :: proc(t: ^testing.T) {
 	core, err := load_core(lib)
 	testing.expect_value(t, err, Load_Error.None)
 	testing.expect(t, core.set_controller_port_device == nil)
+	unload_core(&core)
+}
+
+@(test)
+load_non_library_file :: proc(t: ^testing.T) {
+	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
+	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
+	defer os.remove_all(dir)
+	path := fmt.tprintf("%s/libgarbage.so", dir)
+	if !testing.expect(t, os.write_entire_file(path, "this is not an ELF file") == nil) {return}
+
+	core, err := load_core(path)
+	testing.expect_value(t, err, Load_Error.Library_Load_Failed)
+	testing.expect(t, len(core.error) > 0)
+	testing.expect(t, core.__handle == nil && core.run == nil)
+	unload_core(&core)
+	testing.expect_value(t, core.error, "")
+
+	// A bare name is resolved by the dynamic linker: failures there carry the linker text too.
+	core, err = load_core("libretro_test_no_such_core.so")
+	testing.expect_value(t, err, Load_Error.Library_Load_Failed)
+	testing.expect(t, len(core.error) > 0)
 	unload_core(&core)
 }

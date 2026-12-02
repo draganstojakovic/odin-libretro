@@ -1,7 +1,10 @@
 package retro
 
+import "base:runtime"
 import "core:c"
 import "core:dynlib"
+import "core:os"
+import "core:strings"
 
 // Core is a dynamically loaded libretro core. Field `x` binds the exported symbol `retro_x`.
 Core :: struct {
@@ -33,24 +36,33 @@ Core :: struct {
 	// Optional: some old cores do not export it.
 	set_controller_port_device: proc "c" (port, device: c.uint),
 
-	// Set by load_core on failure: the first required symbol that was not exported.
-	missing:                    string,
+	// Failure details, set by load_core (see Load_Error):
+	missing:                    string, // Missing_Symbol: the first required symbol that was not exported
+	error:                      string, // Library_Load_Failed: the dynamic linker's message; freed by unload_core
+	api_version_got:            c.uint, // Bad_API_Version: the version the core reported
+	allocator:                  runtime.Allocator, // owns `error`
 	initialized:                bool, // core_init was called and deinit is still pending
 	game_loaded:                bool, // core_load_game succeeded and unload_game is still pending
 }
 
 Load_Error :: enum {
 	None,
-	Library_Not_Found,
+	Library_Not_Found, // path has a directory part and no such file exists
+	Library_Load_Failed, // the library could not be opened: see Core.error
 	Missing_Symbol, // see Core.missing
 	Bad_API_Version,
 }
 
 // load_core opens the shared library at path and binds every symbol.
-// On error the returned Core is zeroed (only `missing` may be set), so no stale procs remain.
-load_core :: proc(path: string) -> (core: Core, err: Load_Error) {
+// On error the returned Core has no bound procs; only the failure field for that error is set.
+// Pass the failed Core to unload_core to free `error`.
+load_core :: proc(path: string, allocator := context.allocator) -> (core: Core, err: Load_Error) {
 	if count, _ := dynlib.initialize_symbols(&core, path, "retro_", "__handle"); count < 0 {
-		return {}, .Library_Not_Found
+		text := dynlib.last_error() // a view into linker state: copy before the next dl call
+		if strings.contains_any(path, "/\\") && !os.exists(path) {
+			return {}, .Library_Not_Found
+		}
+		return Core{error = strings.clone(text, allocator), allocator = allocator}, .Library_Load_Failed
 	}
 	required := [?]struct {
 		name:  string,
@@ -88,9 +100,9 @@ load_core :: proc(path: string) -> (core: Core, err: Load_Error) {
 			return Core{missing = missing}, .Missing_Symbol
 		}
 	}
-	if core.api_version() != API_VERSION {
+	if got := core.api_version(); got != API_VERSION {
 		unload_core(&core)
-		return {}, .Bad_API_Version
+		return Core{api_version_got = got}, .Bad_API_Version
 	}
 	return core, .None
 }
@@ -127,5 +139,9 @@ unload_core :: proc(core: ^Core) {
 	if core.__handle != nil {
 		dynlib.unload_library(core.__handle)
 		core.__handle = nil
+	}
+	if core.error != "" {
+		delete(core.error, core.allocator)
+		core.error = ""
 	}
 }

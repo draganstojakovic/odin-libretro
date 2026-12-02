@@ -29,7 +29,9 @@ retro.core_load_game(&core, &game)
 core.run()
 ```
 
-Loader errors: `Library_Not_Found`, `Missing_Symbol` (name in `core.missing`), `Bad_API_Version`.
+Loader errors: `Library_Not_Found` (path with a directory part, no such file), `Library_Load_Failed` (linker message in
+`core.error`), `Missing_Symbol` (name in `core.missing`), `Bad_API_Version` (the core's version in `core.api_version_got`).
+Pass a failed `Core` to `unload_core` to free `core.error`.
 `retro_set_controller_port_device` is optional, so `core.set_controller_port_device` may be nil.
 `unload_core` calls `retro_unload_game` (if `core_load_game` succeeded) and `retro_deinit` (if `core_init` ran), then closes the library.
 The import path depends on your setup: use a relative path or `-collection:odin-libretro=<dir>`.
