@@ -117,7 +117,7 @@ dummy_core_lifecycle :: proc(t: ^testing.T) {
 		data = &rom[0],
 		size = len(rom),
 	}
-	testing.expect(t, core.load_game(&game))
+	testing.expect(t, core_load_game(&core, &game))
 	testing.expect_value(t, loaded^, 1)
 	testing.expect_value(t, log_.pixel_format, c.int(Pixel_Format.XRGB8888))
 	testing.expect(t, !core.load_game_special(1, &game, 1))
@@ -146,12 +146,19 @@ dummy_core_lifecycle :: proc(t: ^testing.T) {
 	testing.expect(t, core.get_memory_data(MEMORY_SAVE_RAM) == nil)
 	testing.expect_value(t, core.get_region(), c.uint(REGION_NTSC))
 
-	core.unload_game()
-	testing.expect_value(t, loaded^, 0)
+	core.reset()
+	core.cheat_set(7, true, "code")
+	testing.expect_value(t, dummy_int(keep, "dummy_resets")^, 1)
+	testing.expect_value(t, dummy_int(keep, "dummy_cheat_index")^, 7)
+	core.cheat_reset()
+	testing.expect_value(t, dummy_int(keep, "dummy_cheat_index")^, -1)
+	core.set_controller_port_device(0, DEVICE_JOYPAD)
 
-	// unload_core must run retro_deinit exactly once.
+	// unload_core must run retro_unload_game, then retro_deinit exactly once.
+	testing.expect_value(t, loaded^, 1)
 	testing.expect_value(t, deinits^, 0)
 	unload_core(&core)
+	testing.expect_value(t, loaded^, 0)
 	unload_core(&core)
 	testing.expect_value(t, deinits^, 1)
 	testing.expect_value(t, inited^, 0)
@@ -173,7 +180,7 @@ dummy_core_missing_symbol :: proc(t: ^testing.T) {
 	core, err := load_core(lib)
 	testing.expect_value(t, err, Load_Error.Missing_Symbol)
 	testing.expect_value(t, core.missing, "unserialize")
-	testing.expect(t, core.__handle == nil)
+	testing.expect(t, core.__handle == nil && core.run == nil)
 }
 
 @(test)
@@ -190,5 +197,23 @@ dummy_core_bad_api_version :: proc(t: ^testing.T) {
 
 	core, err := load_core(lib)
 	testing.expect_value(t, err, Load_Error.Bad_API_Version)
-	testing.expect(t, core.__handle == nil)
+	testing.expect(t, core.__handle == nil && core.run == nil && core.api_version == nil)
+}
+
+@(test)
+dummy_core_optional_controller_port :: proc(t: ^testing.T) {
+	if _, found := find_cc(); !found {
+		fmt.println("no C compiler; skipping")
+		return
+	}
+	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
+	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
+	defer os.remove_all(dir)
+	lib, built := build_dummy_core(t, dir, "-DDUMMY_OMIT_CONTROLLER_PORT")
+	if !built {return}
+
+	core, err := load_core(lib)
+	testing.expect_value(t, err, Load_Error.None)
+	testing.expect(t, core.set_controller_port_device == nil)
+	unload_core(&core)
 }

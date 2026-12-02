@@ -98,7 +98,7 @@ BASE = {"unsigned": "c.uint", "unsigned int": "c.uint", "int": "c.int", "bool": 
         "int32_t": "i32", "uint32_t": "u32", "int64_t": "i64", "uint64_t": "u64", "uintptr_t": "uintptr",
         "retro_time_t": "Time", "retro_usec_t": "Usec", "retro_perf_tick_t": "Perf_Tick",
         "retro_microphone_t": "Microphone", "retro_microphone_params_t": "Microphone_Params"}
-MULTI_FIELDS = {"descriptors", "types", "roms", "memory", "views", "locations", "categories", "definitions", "us", "local"}
+MULTI_FIELDS = {"descriptors", "types", "roms", "memory", "views", "locations", "categories", "definitions"}
 enum_names = {c: o for c, o, _, _ in enums}
 enum_members = {}
 for c, o, cp, ms in enums:

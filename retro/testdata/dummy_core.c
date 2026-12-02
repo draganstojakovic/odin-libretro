@@ -1,6 +1,7 @@
 /* Minimal libretro core for loader tests. Compile-time switches:
  *   -DDUMMY_API_VERSION=n        report another API version
- *   -DDUMMY_OMIT_UNSERIALIZE     do not export retro_unserialize */
+ *   -DDUMMY_OMIT_UNSERIALIZE     do not export retro_unserialize
+ *   -DDUMMY_OMIT_CONTROLLER_PORT do not export retro_set_controller_port_device */
 #include <string.h>
 #include "libretro.h"
 
@@ -49,7 +50,9 @@ EXPORT void retro_set_audio_sample(retro_audio_sample_t cb) { audio = cb; }
 EXPORT void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch = cb; }
 EXPORT void retro_set_input_poll(retro_input_poll_t cb) { poll_input = cb; }
 EXPORT void retro_set_input_state(retro_input_state_t cb) { input_state = cb; }
+#ifndef DUMMY_OMIT_CONTROLLER_PORT
 EXPORT void retro_set_controller_port_device(unsigned port, unsigned device) { (void)port; (void)device; }
+#endif
 
 EXPORT void retro_reset(void) { dummy_resets++; }
 

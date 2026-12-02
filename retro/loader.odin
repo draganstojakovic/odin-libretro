@@ -36,6 +36,7 @@ Core :: struct {
 	// Set by load_core on failure: the first required symbol that was not exported.
 	missing:                    string,
 	initialized:                bool, // core_init was called and deinit is still pending
+	game_loaded:                bool, // core_load_game succeeded and unload_game is still pending
 }
 
 Load_Error :: enum {
@@ -46,7 +47,7 @@ Load_Error :: enum {
 }
 
 // load_core opens the shared library at path and binds every symbol.
-// On error the returned Core is already unloaded (only `missing` may be set).
+// On error the returned Core is zeroed (only `missing` may be set), so no stale procs remain.
 load_core :: proc(path: string) -> (core: Core, err: Load_Error) {
 	if count, _ := dynlib.initialize_symbols(&core, path, "retro_", "__handle"); count < 0 {
 		return {}, .Library_Not_Found
@@ -84,25 +85,41 @@ load_core :: proc(path: string) -> (core: Core, err: Load_Error) {
 		if !r.bound {
 			missing := r.name
 			unload_core(&core)
-			core.missing = missing
-			return core, .Missing_Symbol
+			return Core{missing = missing}, .Missing_Symbol
 		}
 	}
 	if core.api_version() != API_VERSION {
 		unload_core(&core)
-		return core, .Bad_API_Version
+		return {}, .Bad_API_Version
 	}
 	return core, .None
 }
 
 // core_init calls retro_init and records it so unload_core runs retro_deinit.
 core_init :: proc(core: ^Core) {
+	if core.initialized || core.init == nil {return}
 	core.init()
 	core.initialized = true
 }
 
-// unload_core calls retro_deinit if core_init ran, then closes the library. Safe to call twice.
+// core_load_game calls retro_load_game and records success so unload_core runs retro_unload_game.
+core_load_game :: proc(core: ^Core, game: ^Game_Info) -> bool {
+	core.game_loaded = core.load_game(game)
+	return core.game_loaded
+}
+
+// core_unload_game calls retro_unload_game if a game is loaded.
+core_unload_game :: proc(core: ^Core) {
+	if core.game_loaded {
+		core.unload_game()
+		core.game_loaded = false
+	}
+}
+
+// unload_core calls retro_unload_game (if core_load_game succeeded) and retro_deinit (if core_init ran)
+// in that order, then closes the library. Safe to call twice.
 unload_core :: proc(core: ^Core) {
+	core_unload_game(core)
 	if core.initialized {
 		core.deinit()
 		core.initialized = false

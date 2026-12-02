@@ -16,21 +16,23 @@ if err != .None {
 }
 defer retro.unload_core(&core)
 
-core.set_environment(my_environment) // all six callbacks must be set before core_init / load_game
+core.set_environment(my_environment) // all six callbacks must be set before core_init / core_load_game
 core.set_video_refresh(my_video)
 core.set_audio_sample(my_audio)
 core.set_audio_sample_batch(my_audio_batch)
 core.set_input_poll(my_poll)
 core.set_input_state(my_input)
 retro.core_init(&core)
+// Fill data/size with the file's bytes unless the core's System_Info.need_fullpath is set.
 game := retro.Game_Info{path = "game.bin"}
-core.load_game(&game)
+retro.core_load_game(&core, &game)
 core.run()
 ```
 
 Loader errors: `Library_Not_Found`, `Missing_Symbol` (name in `core.missing`), `Bad_API_Version`.
 `retro_set_controller_port_device` is optional, so `core.set_controller_port_device` may be nil.
-`unload_core` calls `retro_deinit` if `core_init` ran, then closes the library.
+`unload_core` calls `retro_unload_game` (if `core_load_game` succeeded) and `retro_deinit` (if `core_init` ran), then closes the library.
+The import path depends on your setup: use a relative path or `-collection:odin-libretro=<dir>`.
 
 ## Layout and regeneration
 

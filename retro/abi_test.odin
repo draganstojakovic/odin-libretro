@@ -28,6 +28,7 @@ constants_match_c :: proc(t: ^testing.T) {
 	}
 	fmt.sbprint(&b, "printf(\"SUBCLASS %lld\\n\", (long long)RETRO_DEVICE_SUBCLASS(1, 2));\n")
 	fmt.sbprint(&b, "printf(\"SENSOR %lld\\n\", (long long)RETRO_SENSOR_SUBDEVICE(3, 5));\n")
+	fmt.sbprint(&b, "printf(\"SIDX %lld\\n\", (long long)(RETRO_SENSOR_INDEX(0x305) * 1000 + RETRO_SENSOR_BASE(0x305)));\n")
 	fmt.sbprint(&b, "printf(\"HWFB %lld\\n\", (long long)((uintptr_t)RETRO_HW_FRAME_BUFFER_VALID == (uintptr_t)-1));\n")
 	fmt.sbprint(&b, "return 0;}\n")
 
@@ -43,6 +44,7 @@ constants_match_c :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, got["SUBCLASS"], i64(device_subclass(1, 2)))
 	testing.expect_value(t, got["SENSOR"], i64(sensor_subdevice(3, 5)))
+	testing.expect_value(t, got["SIDX"], i64(sensor_index(0x305) * 1000 + sensor_base(0x305)))
 	testing.expect_value(t, got["HWFB"], i64(1))
 	testing.expect_value(t, HW_FRAME_BUFFER_VALID, ~uintptr(0))
 }

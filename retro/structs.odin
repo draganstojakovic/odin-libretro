@@ -616,8 +616,8 @@ Core_Option_Definition :: struct {
 }
 
 Core_Options_Intl :: struct {
-	us: [^]Core_Option_Definition,
-	local: [^]Core_Option_Definition,
+	us: ^Core_Option_Definition,
+	local: ^Core_Option_Definition,
 }
 
 Core_Option_V2_Category :: struct {
@@ -643,8 +643,8 @@ Core_Options_V2 :: struct {
 }
 
 Core_Options_V2_Intl :: struct {
-	us: [^]Core_Options_V2,
-	local: [^]Core_Options_V2,
+	us: ^Core_Options_V2,
+	local: ^Core_Options_V2,
 }
 
 Core_Options_Update_Display_Callback :: struct {
