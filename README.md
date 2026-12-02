@@ -1,0 +1,55 @@
+# odin-libretro
+
+Odin bindings for [libretro](https://www.libretro.com/) (`libretro.h`, API v1) and a small
+`core:dynlib` loader that opens a core (`.so` / `.dylib` / `.dll`) and drives it.
+
+Package `retro` lives in `retro/`. Prefixes are dropped: `retro_system_info` is `retro.System_Info`,
+`RETRO_ENVIRONMENT_SET_PIXEL_FORMAT` is `retro.ENVIRONMENT_SET_PIXEL_FORMAT`, callback types end in `_Proc`.
+
+```odin
+import retro "odin-libretro/retro"
+
+core, err := retro.load_core("./genesis_plus_gx_libretro.so")
+if err != .None {
+	fmt.eprintln("load failed:", err, core.missing)
+	return
+}
+defer retro.unload_core(&core)
+
+core.set_environment(my_environment) // all six callbacks must be set before core_init / load_game
+core.set_video_refresh(my_video)
+core.set_audio_sample(my_audio)
+core.set_audio_sample_batch(my_audio_batch)
+core.set_input_poll(my_poll)
+core.set_input_state(my_input)
+retro.core_init(&core)
+game := retro.Game_Info{path = "game.bin"}
+core.load_game(&game)
+core.run()
+```
+
+Loader errors: `Library_Not_Found`, `Missing_Symbol` (name in `core.missing`), `Bad_API_Version`.
+`retro_set_controller_port_device` is optional, so `core.set_controller_port_device` may be nil.
+`unload_core` calls `retro_deinit` if `core_init` ran, then closes the library.
+
+## Layout and regeneration
+
+`constants.odin`, `enums.odin`, `callbacks.odin` and `structs.odin` are generated from the vendored
+header by `python3 tools/gen.py`. Hand-written code: `helpers.odin`, `loader.odin`.
+`third_party/libretro.h` is upstream RetroArch (commit in `third_party/README.md`).
+
+## Tests
+
+```
+make test    # odin test retro -define:ODIN_TEST_THREADS=1 -vet-unused-imports
+make check
+```
+
+The tests compile C with `cc`/`gcc`/`clang` (skipped if none is installed). They compare every constant,
+enum value, struct size, alignment and field offset against `libretro.h`, and load a compiled dummy core
+(`retro/testdata/dummy_core.c`) through its full lifecycle.
+
+## License
+
+MIT, see `LICENSE`. `third_party/libretro.h` is MIT too (copyright The RetroArch team, see `third_party/LIBRETRO.txt`).
+Cores you load keep their own licenses.
