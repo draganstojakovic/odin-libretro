@@ -44,6 +44,11 @@ The import path depends on your setup: use a relative path or `-collection:odin-
 header by `python3 tools/gen.py`. Hand-written code: `helpers.odin`, `loader.odin`.
 `third_party/libretro.h` is upstream RetroArch (commit in `third_party/README.md`).
 
+## Platforms
+
+Linux (x86-64) and Windows (x64) are tested. macOS is not a target (the code is OS-neutral but nothing is run there).
+32-bit builds are untested. Layouts are compared against the C ABI of the platform the tests run on.
+
 ## Tests
 
 Renames of generated identifiers are breaking changes: the package is pre-1.0 and has no compatibility aliases.
@@ -54,7 +59,10 @@ make test    # odin test retro -define:ODIN_TEST_THREADS=1 -vet-unused-imports
 make check
 ```
 
-The tests compile C with `cc`/`gcc`/`clang` (skipped if none is installed). They compare every constant,
+On Linux the tests compile C with `cc`/`gcc`/`clang` (skipped if none is installed). On Windows no compiler is called by the
+tests: `python tools/build_c_fixtures.py --windows --out DIR --cc clang` builds the C programs and the dummy core DLLs, and
+`RETRO_FIXTURES=DIR` points the tests at them (this is what CI does). `tools/wine_test.sh` does the same on Linux: it
+cross-builds the Windows test exe and runs it in a fresh Wine prefix (see the script for what it needs). They compare every constant,
 enum value, struct size, alignment and field offset against `libretro.h`, and load a compiled dummy core
 (`retro/testdata/dummy_core.c`) through its full lifecycle.
 

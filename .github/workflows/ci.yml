@@ -1,0 +1,87 @@
+# Tests odin-libretro on Linux and Windows x64 for every push to master and every pull request.
+# The Odin release is pinned and checked against a SHA-256 (the same pins as gen26).
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ODIN_RELEASE: dev-2026-11
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Odin
+        run: |
+          curl -fsSL -o odin.tar.gz \
+            "https://github.com/odin-lang/Odin/releases/download/$ODIN_RELEASE/odin-linux-amd64-$ODIN_RELEASE.tar.gz"
+          echo "65c9f6e97d6f8a30930e151f270ce5aeaa98fe8b2ba49fe067394e2af04f7618  odin.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/odin"
+          tar -xzf odin.tar.gz -C "$RUNNER_TEMP/odin" --strip-components=1
+          rm odin.tar.gz
+          echo "$RUNNER_TEMP/odin" >> "$GITHUB_PATH"
+
+      - name: Test
+        run: make test
+
+      - name: Check
+        run: make check
+
+      - name: Generated files are up to date
+        run: make gen-check
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Odin
+        # Odin finds the Visual Studio linker and Windows SDK on the runner by itself.
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $url = "https://github.com/odin-lang/Odin/releases/download/$env:ODIN_RELEASE/odin-windows-amd64-$env:ODIN_RELEASE.zip"
+          Invoke-WebRequest -Uri $url -OutFile odin.zip
+          $hash = (Get-FileHash odin.zip -Algorithm SHA256).Hash
+          if ($hash -ne '259effedf2997293c8fa4a5e497496f8ebce9f826652d9dd353a9dd2113c31fd') {
+            throw "Unexpected checksum for the Odin download: $hash"
+          }
+          Expand-Archive odin.zip -DestinationPath "$env:RUNNER_TEMP\odin"
+          Remove-Item odin.zip
+          Add-Content -Path $env:GITHUB_PATH -Value "$env:RUNNER_TEMP\odin\dist"
+          Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\LLVM\bin"
+
+      - name: Build the C fixtures
+        # The tests do not call a C compiler on Windows: they run prebuilt programs and DLLs.
+        shell: pwsh
+        run: python tools/build_c_fixtures.py --windows --out "$env:RUNNER_TEMP\fixtures" --cc clang
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $env:RETRO_FIXTURES = "$env:RUNNER_TEMP\fixtures"
+          odin test retro -define:ODIN_TEST_THREADS=1 -vet-unused-imports
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check
+        shell: pwsh
+        run: odin check retro -vet -strict-style -no-entry-point
