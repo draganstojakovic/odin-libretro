@@ -1,6 +1,7 @@
 package retro
 
 import "core:fmt"
+import "core:os"
 import "core:strconv"
 import "core:strings"
 import "core:testing"
@@ -71,4 +72,49 @@ enums_match_c :: proc(t: ^testing.T) {
 		v, found := got[c.c_name]
 		testing.expectf(t, found && v == c.value, "%s: C=%d odin=%d", c.c_name, v, c.value)
 	}
+}
+
+@(test)
+structs_match_c :: proc(t: ^testing.T) {
+	b := strings.builder_make(context.temp_allocator)
+	fmt.sbprint(&b, "int main(void){\n")
+	for s in STRUCT_CASES {
+		fmt.sbprintf(&b, "printf(\"%s|#size %%lld\\n\", (long long)sizeof(%s));\n", s.c_name, s.c_name)
+		fmt.sbprintf(&b, "printf(\"%s|#align %%lld\\n\", (long long)_Alignof(%s));\n", s.c_name, s.c_name)
+		for f in s.fields {
+			fmt.sbprintf(&b, "printf(\"%s|%s %%lld\\n\", (long long)offsetof(%s, %s));\n", s.c_name, f.name, s.c_name, f.name)
+		}
+	}
+	fmt.sbprint(&b, "return 0;}\n")
+
+	out, ok := c_run(t, strings.to_string(b))
+	if !ok {
+		fmt.println("no C compiler; skipping")
+		return
+	}
+	got := parse_kv(out)
+	for s in STRUCT_CASES {
+		testing.expectf(t, got[fmt.tprintf("%s|#size", s.c_name)] == i64(s.size), "%s size: C=%d odin=%d", s.c_name, got[fmt.tprintf("%s|#size", s.c_name)], s.size)
+		testing.expectf(t, got[fmt.tprintf("%s|#align", s.c_name)] == i64(s.align), "%s align: C=%d odin=%d", s.c_name, got[fmt.tprintf("%s|#align", s.c_name)], s.align)
+		for f in s.fields {
+			key := fmt.tprintf("%s|%s", s.c_name, f.name)
+			testing.expectf(t, got[key] == i64(f.offset), "%s.%s offset: C=%d odin=%d", s.c_name, f.name, got[key], f.offset)
+		}
+	}
+}
+
+// Every struct defined in the vendored header must be in STRUCT_CASES.
+@(test)
+struct_table_covers_header :: proc(t: ^testing.T) {
+	data, err := os.read_entire_file(THIRD_PARTY + "/libretro.h", context.temp_allocator)
+	if !testing.expect(t, err == nil) {return}
+	n := 0
+	rest := string(data)
+	for line in strings.split_lines_iterator(&rest) {
+		if strings.has_prefix(line, "struct retro_") && strings.has_suffix(strings.trim_space(line), "{") ||
+		   strings.has_prefix(line, "struct retro_") && !strings.contains(line, ";") && !strings.contains(line, "(") {
+			n += 1
+		}
+	}
+	testing.expectf(t, n <= len(STRUCT_CASES), "header has %d struct definitions, table has %d", n, len(STRUCT_CASES))
 }

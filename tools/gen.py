@@ -86,3 +86,166 @@ with open("retro/enums_table_test.odin", "w") as f:
             f.write(f'\t{{"{n}", i64({oname}.{member_name(n[len(cp):], cname in UPPER_MEMBERS)})}},\n')
     f.write("}\n")
 print(len(enums), "enums")
+
+# ---- callbacks and structs ----
+ACRONYMS |= {"vfs", "led", "midi"}
+KEYWORDS = {"proc", "struct", "enum", "union", "map", "context", "in", "not_in", "cast", "transmute", "auto_cast",
+            "typeid", "distinct", "where", "if", "for", "do", "bit_set", "dynamic", "import", "foreign", "package",
+            "matrix", "using", "defer", "return", "switch", "case", "fallthrough", "break", "continue", "when",
+            "else", "nil", "true", "false", "asm", "bit_field", "or_else", "or_return", "size_of", "len", "cap", "string", "type_of"}
+BASE = {"unsigned": "c.uint", "unsigned int": "c.uint", "int": "c.int", "bool": "bool", "float": "f32", "double": "f64",
+        "size_t": "c.size_t", "char": "c.char", "int8_t": "i8", "uint8_t": "u8", "int16_t": "i16", "uint16_t": "u16",
+        "int32_t": "i32", "uint32_t": "u32", "int64_t": "i64", "uint64_t": "u64", "uintptr_t": "uintptr",
+        "retro_time_t": "Time", "retro_usec_t": "Usec", "retro_perf_tick_t": "Perf_Tick",
+        "retro_microphone_t": "Microphone", "retro_microphone_params_t": "Microphone_Params"}
+MULTI_FIELDS = {"descriptors", "types", "roms", "memory", "views", "locations", "categories", "definitions", "us", "local"}
+enum_names = {c: o for c, o, _, _ in enums}
+enum_members = {}
+for c, o, cp, ms in enums:
+    for n, v in ms:
+        enum_members[n] = f"int({o}.{member_name(n[len(cp):], c in UPPER_MEMBERS)})"
+
+def esc(n):
+    return n + "_" if n in KEYWORDS else n
+
+def fn_name(c):  # retro_foo_bar_t -> Foo_Bar_Proc
+    return ada(re.sub(r"^retro_|_t$", "", c)) + "_Proc"
+
+def odin_type(base, ptrs, field=None):
+    """base: normalized C base type (no const/struct/enum), ptrs: pointer depth, const_char: handled by caller."""
+    if base.startswith("retro_") and base.endswith("_t") and base in FN_TYPEDEFS:
+        t = fn_name(base)
+    elif base in BASE:
+        t = BASE[base]
+    elif base in enum_names:
+        t = enum_names[base]
+    elif base.startswith("retro_") and base not in ("void",):
+        t = ada(base[6:])
+    elif base == "void":
+        t = None
+    else:
+        raise SystemExit("unknown C type: " + base)
+    return t
+
+def norm(tokens):
+    toks = [t for t in tokens if t not in ("const", "struct", "enum", "RETRO_CALLCONV", "volatile")]
+    return toks
+
+def decl_type(tokens_text, is_const_char_hint=None, field=None):
+    """Return Odin type for text like 'const struct foo *' (no declarator name)."""
+    text = tokens_text.replace("*", " * ")
+    raw = text.split()
+    const_base = "const" in raw[: raw.index("*")] if "*" in raw else False
+    toks = norm(raw)
+    ptrs = toks.count("*")
+    base = " ".join(t for t in toks if t != "*")
+    base = base.replace("unsigned int", "unsigned")
+    if base == "void":
+        return "rawptr" if ptrs == 1 else ("^rawptr" if ptrs == 2 else None)
+    t = odin_type(base, ptrs)
+    if base == "char" and ptrs >= 1:
+        if ptrs == 1:
+            return "cstring" if const_base else "[^]c.char"
+        return "[^]cstring" if ptrs == 2 else "^" * (ptrs - 2) + "[^]cstring"
+    prim = t in {"c.uint", "c.int", "f32", "f64", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "bool"}
+    for i in range(ptrs):
+        multi = i == 0 and (prim or (field in MULTI_FIELDS))
+        t = ("[^]" if multi else "^") + t
+    return t
+
+def parse_params(plist):
+    plist = plist.strip()
+    if plist in ("", "void"):
+        return []
+    out, depth, cur = [], 0, ""
+    for ch in plist + ",":
+        if ch == "(": depth += 1
+        if ch == ")": depth -= 1
+        if ch == "," and depth == 0:
+            out.append(cur.strip()); cur = ""
+        else:
+            cur += ch
+    res = []
+    for p in out:
+        if p == "...":
+            res.append("#c_vararg args: ..any"); continue
+        p = p.replace("*", " * ")
+        toks = p.split()
+        name = toks[-1]
+        typ = " ".join(toks[:-1])
+        res.append(f"{esc(name)}: {decl_type(typ)}")
+    return res
+
+def proc_sig(ret, params):
+    r = decl_type(ret)
+    return "proc \"c\" (" + ", ".join(parse_params(params)) + ")" + (f" -> {r}" if r else "")
+
+flat = re.sub(r"\s+", " ", nodoc)
+FN_TYPEDEFS = {}
+for m in re.finditer(r"typedef\s+([^;{}]*?)\(\s*RETRO_CALLCONV\s*\*\s*(\w+)\s*\)\s*\(([^;]*?)\)\s*;", flat):
+    FN_TYPEDEFS[m.group(2)] = (m.group(1).strip(), m.group(3))
+
+structs, defined = [], set()
+for m in re.finditer(r"(?:typedef\s+)?struct\s+(retro_\w+)\s*\{(.*?)\}\s*(\w*)\s*;", flat):
+    structs.append((m.group(1), m.group(2)))
+    defined.add(m.group(1))
+referenced = set(re.findall(r"struct (retro_\w+)", flat)) | {"retro_microphone"}
+opaque = sorted(referenced - defined)
+
+def parse_fields(body):
+    fields = []  # (c_name, odin_type)
+    for decl in [d.strip() for d in body.split(";") if d.strip()]:
+        fp = re.fullmatch(r"(.*?)\(\s*(?:RETRO_CALLCONV\s*)?\*\s*(\w+)\s*\)\s*\((.*)\)", decl)
+        if fp:
+            fields.append((fp.group(2), proc_sig(fp.group(1), fp.group(3))))
+            continue
+        decl = decl.replace("*", " * ")
+        first, _, rest = decl.partition(",")
+        # leading type = everything but last token of the first declarator
+        m1 = re.fullmatch(r"(.*?)(\w+)\s*(\[[^\]]*\])?\s*", first)
+        typ, name, arr = m1.group(1), m1.group(2), m1.group(3)
+        names = [(name, arr)]
+        for extra in filter(None, (e.strip() for e in rest.split(","))):
+            mm = re.fullmatch(r"(\w+)\s*(\[[^\]]*\])?", extra)
+            names.append((mm.group(1), mm.group(2)))
+        for n, a in names:
+            t = decl_type(typ, field=n)
+            if a:
+                dim = re.sub(r"\bRETRO_(\w+)", lambda x: enum_members.get("RETRO_" + x.group(1), x.group(1)), a[1:-1])
+                t = f"[{dim}]{t}"
+            fields.append((n, t))
+    return fields
+
+with open("retro/callbacks.odin", "w") as f:
+    f.write("// Generated by tools/gen.py from third_party/libretro.h. Do not edit.\npackage retro\n\nimport \"core:c\"\n\n")
+    f.write("_ :: c\n\nTime :: i64\nUsec :: i64\nPerf_Tick :: u64\n")
+    for c, (ret, params) in FN_TYPEDEFS.items():
+        f.write(f"\n{fn_name(c)} :: {proc_sig(ret, params)}\n")
+
+struct_cases = []
+with open("retro/structs.odin", "w") as f:
+    f.write("// Generated by tools/gen.py from third_party/libretro.h. Do not edit.\npackage retro\n\nimport \"core:c\"\n\n_ :: c\n")
+    f.write("\n// Opaque C types: only ever used behind a pointer.\n")
+    for c in opaque:
+        f.write(f"{ada(c[6:])} :: struct {{}}\n")
+    for c, body in structs:
+        oname = BASE.get(c + "_t") or ada(c[6:])
+        fields = parse_fields(body)
+        f.write(f"\n{oname} :: struct {{\n")
+        for n, t in fields:
+            f.write(f"\t{esc(n)}: {t},\n")
+        f.write("}\n")
+        struct_cases.append((c, oname, fields))
+
+with open("retro/structs_table_test.odin", "w") as f:
+    f.write("// Generated by tools/gen.py. Do not edit.\npackage retro\n\n")
+    f.write("Field_Case :: struct {name: string, offset: uintptr}\n")
+    f.write("Struct_Case :: struct {c_name: string, size, align: int, fields: []Field_Case}\n\n")
+    f.write("STRUCT_CASES := [?]Struct_Case{\n")
+    for c, o, fields in struct_cases:
+        f.write(f'\t{{"struct {c}", size_of({o}), align_of({o}), {{\n')
+        for n, _ in fields:
+            f.write(f'\t\t{{"{n}", offset_of({o}, {esc(n)})}},\n')
+        f.write("\t}},\n")
+    f.write("}\n")
+print(len(FN_TYPEDEFS), "procs;", len(struct_cases), "structs;", len(opaque), "opaque")
