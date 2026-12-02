@@ -1,0 +1,114 @@
+package retro
+
+import "core:c"
+import "core:dynlib"
+
+// Core is a dynamically loaded libretro core. Field `x` binds the exported symbol `retro_x`.
+Core :: struct {
+	__handle:                   dynlib.Library,
+	api_version:                proc "c" () -> c.uint,
+	init:                       proc "c" (),
+	deinit:                     proc "c" (),
+	get_system_info:            proc "c" (info: ^System_Info),
+	get_system_av_info:         proc "c" (info: ^System_AV_Info),
+	set_environment:            proc "c" (cb: Environment_Proc),
+	set_video_refresh:          proc "c" (cb: Video_Refresh_Proc),
+	set_audio_sample:           proc "c" (cb: Audio_Sample_Proc),
+	set_audio_sample_batch:     proc "c" (cb: Audio_Sample_Batch_Proc),
+	set_input_poll:             proc "c" (cb: Input_Poll_Proc),
+	set_input_state:            proc "c" (cb: Input_State_Proc),
+	reset:                      proc "c" (),
+	run:                        proc "c" (),
+	serialize_size:             proc "c" () -> c.size_t,
+	serialize:                  proc "c" (data: rawptr, size: c.size_t) -> bool,
+	unserialize:                proc "c" (data: rawptr, size: c.size_t) -> bool,
+	cheat_reset:                proc "c" (),
+	cheat_set:                  proc "c" (index: c.uint, enabled: bool, code: cstring),
+	load_game:                  proc "c" (game: ^Game_Info) -> bool,
+	load_game_special:          proc "c" (game_type: c.uint, info: [^]Game_Info, num_info: c.size_t) -> bool,
+	unload_game:                proc "c" (),
+	get_region:                 proc "c" () -> c.uint,
+	get_memory_data:            proc "c" (id: c.uint) -> rawptr,
+	get_memory_size:            proc "c" (id: c.uint) -> c.size_t,
+	// Optional: some old cores do not export it.
+	set_controller_port_device: proc "c" (port, device: c.uint),
+
+	// Set by load_core on failure: the first required symbol that was not exported.
+	missing:                    string,
+	initialized:                bool, // core_init was called and deinit is still pending
+}
+
+Load_Error :: enum {
+	None,
+	Library_Not_Found,
+	Missing_Symbol, // see Core.missing
+	Bad_API_Version,
+}
+
+// load_core opens the shared library at path and binds every symbol.
+// On error the returned Core is already unloaded (only `missing` may be set).
+load_core :: proc(path: string) -> (core: Core, err: Load_Error) {
+	if count, _ := dynlib.initialize_symbols(&core, path, "retro_", "__handle"); count < 0 {
+		return {}, .Library_Not_Found
+	}
+	required := [?]struct {
+		name:  string,
+		bound: bool,
+	} {
+		{"api_version", core.api_version != nil},
+		{"init", core.init != nil},
+		{"deinit", core.deinit != nil},
+		{"get_system_info", core.get_system_info != nil},
+		{"get_system_av_info", core.get_system_av_info != nil},
+		{"set_environment", core.set_environment != nil},
+		{"set_video_refresh", core.set_video_refresh != nil},
+		{"set_audio_sample", core.set_audio_sample != nil},
+		{"set_audio_sample_batch", core.set_audio_sample_batch != nil},
+		{"set_input_poll", core.set_input_poll != nil},
+		{"set_input_state", core.set_input_state != nil},
+		{"reset", core.reset != nil},
+		{"run", core.run != nil},
+		{"serialize_size", core.serialize_size != nil},
+		{"serialize", core.serialize != nil},
+		{"unserialize", core.unserialize != nil},
+		{"cheat_reset", core.cheat_reset != nil},
+		{"cheat_set", core.cheat_set != nil},
+		{"load_game", core.load_game != nil},
+		{"load_game_special", core.load_game_special != nil},
+		{"unload_game", core.unload_game != nil},
+		{"get_region", core.get_region != nil},
+		{"get_memory_data", core.get_memory_data != nil},
+		{"get_memory_size", core.get_memory_size != nil},
+	}
+	for r in required {
+		if !r.bound {
+			missing := r.name
+			unload_core(&core)
+			core.missing = missing
+			return core, .Missing_Symbol
+		}
+	}
+	if core.api_version() != API_VERSION {
+		unload_core(&core)
+		return core, .Bad_API_Version
+	}
+	return core, .None
+}
+
+// core_init calls retro_init and records it so unload_core runs retro_deinit.
+core_init :: proc(core: ^Core) {
+	core.init()
+	core.initialized = true
+}
+
+// unload_core calls retro_deinit if core_init ran, then closes the library. Safe to call twice.
+unload_core :: proc(core: ^Core) {
+	if core.initialized {
+		core.deinit()
+		core.initialized = false
+	}
+	if core.__handle != nil {
+		dynlib.unload_library(core.__handle)
+		core.__handle = nil
+	}
+}
