@@ -46,7 +46,6 @@ Language :: enum c.int {
 
 Key :: enum c.int {
 	UNKNOWN = 0,
-	FIRST = 0,
 	BACKSPACE = 8,
 	TAB = 9,
 	CLEAR = 12,
@@ -343,7 +342,7 @@ Pixel_Format :: enum c.int {
 	RGB565 = 2,
 	XRGB2101010 = 3,
 	HDR10_2101010 = 4,
-	Scrgb_RGBA16F = 5,
+	SCRGB_RGBA16F = 5,
 	Unknown = 2147483647,
 }
 
@@ -365,7 +364,7 @@ Execution_Phase :: enum c.int {
 
 Message_Target :: enum c.int {
 	All = 0,
-	Osd = 1,
+	OSD = 1,
 	Log = 2,
 }
 

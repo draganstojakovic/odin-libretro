@@ -357,6 +357,8 @@ CONSTANT_CASES := [?]Constant_Case{
 
 // Header defines that are intentionally not generated (hand-written in helpers.odin).
 HEADER_ONLY_DEFINES := [?]string{
+	"API",
+	"CALLCONV",
 	"DEVICE_SUBCLASS",
 	"HW_FRAME_BUFFER_VALID",
 	"SENSOR_BASE",

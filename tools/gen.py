@@ -2,11 +2,13 @@
 """Generate retro/constants.odin, retro/enums.odin and their test tables from third_party/libretro.h."""
 import os, re, sys
 
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
 src = re.sub(r"\\\n\s*", " ", open("third_party/libretro.h").read())
 # Defines the generator must not emit: hand-written in helpers.odin (function-like or pointer valued).
-HAND_WRITTEN = {"HW_FRAME_BUFFER_VALID", "DEVICE_SUBCLASS", "SENSOR_INDEX", "SENSOR_BASE", "SENSOR_SUBDEVICE"}
+HAND_WRITTEN = {"HW_FRAME_BUFFER_VALID", "DEVICE_SUBCLASS", "SENSOR_INDEX", "SENSOR_BASE", "SENSOR_SUBDEVICE", "CALLCONV", "API"}
 out, seen, hand_seen = [], {}, set()
-for m in re.finditer(r"^#define RETRO_(\w+)(\()?([^\n]*)$", src, re.M):
+for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+RETRO_(\w+)(\()?([^\n]*)$", src, re.M):
     name, func, rest = m.group(1), m.group(2), m.group(3)
     if name in HAND_WRITTEN:
         hand_seen.add(name)
@@ -45,8 +47,8 @@ with open("retro/constants_table_test.odin", "w") as f:
 print(len(out), "constants")
 
 # ---- enums ----
-# Tokens that are upper-cased in type and member names; any token containing a digit is too.
-ACRONYMS = {"vr", "hw", "av", "gpu", "api", "cpu", "hdr", "opengl", "opengles", "gskit", "rsx"}
+# Tokens upper-cased in type and member names. Enum members also upper-case any token containing a digit.
+ACRONYMS = {"vr", "hw", "av", "gpu", "api", "cpu", "hdr", "opengl", "opengles", "gskit", "rsx", "scrgb", "osd", "vfs", "led", "midi"}
 UPPER_MEMBERS = {"key", "mod"}  # key / modifier names stay SCREAMING like the C names
 RENAME_MEMBER = {"0RGB1555": "RGB1555"}  # identifiers cannot start with a digit
 
@@ -77,6 +79,11 @@ for m in re.finditer(r"\benum\s+retro_(\w+)\s*\{(.*?)\}", nodoc, re.S):
         members.append((n, nxt))
         nxt += 1
     members = [(n, v) for n, v in members if not n.endswith("_DUMMY")]
+    uniq, vals = [], set()
+    for n, v in members:  # aliases (equal values) would make `switch` cases collide in Odin
+        if v not in vals:
+            uniq.append((n, v)); vals.add(v)
+    members = uniq
     cp = os.path.commonprefix([n for n, _ in members])
     cp = cp[: cp.rfind("_") + 1]
     enums.append((cname, ada(cname) if cname != "mod" else "Key_Mod", cp, members))
@@ -102,7 +109,6 @@ with open("retro/enums_table_test.odin", "w") as f:
 print(len(enums), "enums")
 
 # ---- callbacks and structs ----
-ACRONYMS |= {"vfs", "led", "midi"}
 KEYWORDS = {"proc", "struct", "enum", "union", "map", "context", "in", "not_in", "cast", "transmute", "auto_cast",
             "typeid", "distinct", "where", "if", "for", "do", "bit_set", "dynamic", "import", "foreign", "package",
             "matrix", "using", "defer", "return", "switch", "case", "fallthrough", "break", "continue", "when",
@@ -120,6 +126,9 @@ enum_members = {}
 for c, o, cp, ms in enums:
     for n, v in ms:
         enum_members[n] = f"int({o}.{member_name(n[len(cp):], c in UPPER_MEMBERS)})"
+
+def field_name(n):
+    return esc(n.lower())
 
 def esc(n):
     return n + "_" if n in KEYWORDS else n
@@ -249,7 +258,7 @@ with open("retro/structs.odin", "w") as f:
         fields = parse_fields(body)
         f.write(f"\n{oname} :: struct {{\n")
         for n, t in fields:
-            f.write(f"\t{esc(n.lower())}: {t},\n")
+            f.write(f"\t{field_name(n)}: {t},\n")
         f.write("}\n")
         struct_cases.append((c, oname, fields))
 
@@ -261,7 +270,7 @@ with open("retro/structs_table_test.odin", "w") as f:
     for c, o, fields in struct_cases:
         f.write(f'\t{{"struct {c}", size_of({o}), align_of({o}), {{\n')
         for n, _ in fields:
-            f.write(f'\t\t{{"{n}", offset_of({o}, {esc(n.lower())})}},\n')
+            f.write(f'\t\t{{"{n}", offset_of({o}, {field_name(n)})}},\n')
         f.write("\t}},\n")
     f.write("}\n")
 # Independent counts: a miss here means the parsers above dropped something.

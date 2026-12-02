@@ -69,7 +69,8 @@ enums_match_c :: proc(t: ^testing.T) {
 	}
 	got := parse_kv(out)
 	for c in ENUM_SIZE_CASES {
-		testing.expectf(t, got[c.c_name] == c.value, "%s: C=%d odin=%d", c.c_name, got[c.c_name], c.value)
+		v, found := got[c.c_name]
+		testing.expectf(t, found && v == c.value, "%s: C=%d odin=%d", c.c_name, v, c.value)
 	}
 	for c in ENUM_VALUE_CASES {
 		v, found := got[c.c_name]
@@ -97,11 +98,14 @@ structs_match_c :: proc(t: ^testing.T) {
 	}
 	got := parse_kv(out)
 	for s in STRUCT_CASES {
-		testing.expectf(t, got[fmt.tprintf("%s|#size", s.c_name)] == i64(s.size), "%s size: C=%d odin=%d", s.c_name, got[fmt.tprintf("%s|#size", s.c_name)], s.size)
-		testing.expectf(t, got[fmt.tprintf("%s|#align", s.c_name)] == i64(s.align), "%s align: C=%d odin=%d", s.c_name, got[fmt.tprintf("%s|#align", s.c_name)], s.align)
+		sz, sz_ok := got[fmt.tprintf("%s|#size", s.c_name)]
+		testing.expectf(t, sz_ok && sz == i64(s.size), "%s size: C=%d odin=%d", s.c_name, sz, s.size)
+		al, al_ok := got[fmt.tprintf("%s|#align", s.c_name)]
+		testing.expectf(t, al_ok && al == i64(s.align), "%s align: C=%d odin=%d", s.c_name, al, s.align)
 		for f in s.fields {
 			key := fmt.tprintf("%s|%s", s.c_name, f.name)
-			testing.expectf(t, got[key] == i64(f.offset), "%s.%s offset: C=%d odin=%d", s.c_name, f.name, got[key], f.offset)
+			off, off_ok := got[key]
+			testing.expectf(t, off_ok && off == i64(f.offset), "%s.%s offset: C=%d odin=%d", s.c_name, f.name, off, f.offset)
 		}
 	}
 }
@@ -178,8 +182,13 @@ header_coverage_is_exact :: proc(t: ^testing.T) {
 	defines := make(map[string]bool, allocator = context.temp_allocator)
 	rest := text
 	for line in strings.split_lines_iterator(&rest) {
-		if strings.has_prefix(line, "#define RETRO_") {
-			defines[read_ident(line, len("#define RETRO_"))] = true
+		// tolerate `#  define` and indentation, like the generator does
+		l := strings.trim_left_space(line)
+		if !strings.has_prefix(l, "#") {continue}
+		l = strings.trim_left_space(l[1:])
+		if strings.has_prefix(l, "define") {
+			l = strings.trim_left_space(l[len("define"):])
+			if strings.has_prefix(l, "RETRO_") {defines[read_ident(l, len("RETRO_"))] = true}
 		}
 	}
 	table := make(map[string]bool, allocator = context.temp_allocator)
@@ -224,9 +233,13 @@ naming_rules :: proc(t: ^testing.T) {
 	testing.expect_value(t, int(HW_Context_Type.Vulkan), 6)
 	testing.expect_value(t, int(Pixel_Format.XRGB8888), 1)
 	testing.expect_value(t, int(Key.A), 97)
-	g: Display_Geometry
-	g.refresh_min_mhz = 1
-	h: HDR_Metadata
-	p: Get_CPU_Features_Proc
-	testing.expect(t, g.refresh_min_mhz == 1 && h.version == 0 && p == nil)
+	testing.expect_value(t, int(Message_Target.OSD), 1)
+	testing.expect_value(t, int(HW_Render_Interface_Type.GSKIT_PS2), 5)
+	testing.expect_value(t, int(HW_Context_Type.RSX), 11)
+	testing.expect_value(t, int(Camera_Buffer.OPENGL_Texture), 0)
+	// names must exist with these spellings (compile-time check)
+	_ = Display_Geometry{}.refresh_min_mhz
+	_ = HDR_Metadata{}.version
+	_ = Get_CPU_Features_Proc(nil)
+	_ = Camera_Frame_OPENGL_Texture_Proc(nil)
 }
