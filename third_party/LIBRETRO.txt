@@ -1,6 +1,6 @@
 libretro API header (libretro.h) license. The bindings in src/libretro/ are transcribed from it.
 
-Copyright (C) 2010-2020 The RetroArch team
+Copyright (C) 2010-2024 The RetroArch team
 
 ---------------------------------------------------------------------------------------
 The following license statement only applies to this libretro API header (libretro.h).
