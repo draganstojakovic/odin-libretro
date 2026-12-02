@@ -1,5 +1,6 @@
 package retro
 
+import "core:c"
 import "core:fmt"
 import "core:os"
 import "core:strconv"
@@ -119,4 +120,14 @@ struct_table_covers_header :: proc(t: ^testing.T) {
 		}
 	}
 	testing.expectf(t, n <= len(STRUCT_CASES), "header has %d struct definitions, table has %d", n, len(STRUCT_CASES))
+}
+
+// Compile-time proof that single-value out-params are plain pointers.
+@(test)
+callback_signatures_compile :: proc(t: ^testing.T) {
+	stat: VFS_Stat_Proc = proc "c" (path: cstring, size: ^i32) -> c.int {return 0}
+	step: VFS_Copy_Step_Proc = proc "c" (h: ^VFS_Copy_Handle, max: i64, done: ^i64, total: ^i64) -> c.int {return 0}
+	midi: MIDI_Read_Proc = proc "c" (byte: ^u8) -> bool {return false}
+	pos: Location_Get_Position_Proc = proc "c" (lat, lon, h, v: ^f64) -> bool {return false}
+	testing.expect(t, stat != nil && step != nil && midi != nil && pos != nil)
 }

@@ -98,6 +98,8 @@ BASE = {"unsigned": "c.uint", "unsigned int": "c.uint", "int": "c.int", "bool": 
         "int32_t": "i32", "uint32_t": "u32", "int64_t": "i64", "uint64_t": "u64", "uintptr_t": "uintptr",
         "retro_time_t": "Time", "retro_usec_t": "Usec", "retro_perf_tick_t": "Perf_Tick",
         "retro_microphone_t": "Microphone", "retro_microphone_params_t": "Microphone_Params"}
+# Primitive pointers are `^T` (out-params) unless the name is here or it is a return value.
+ARRAY_PARAMS = {"data", "samples", "buffer", "affine", "digest", "planes"}
 MULTI_FIELDS = {"descriptors", "types", "roms", "memory", "views", "locations", "categories", "definitions"}
 enum_names = {c: o for c, o, _, _ in enums}
 enum_members = {}
@@ -149,7 +151,7 @@ def decl_type(tokens_text, is_const_char_hint=None, field=None):
         return "[^]cstring" if ptrs == 2 else "^" * (ptrs - 2) + "[^]cstring"
     prim = t in {"c.uint", "c.int", "f32", "f64", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "bool"}
     for i in range(ptrs):
-        multi = i == 0 and (prim or (field in MULTI_FIELDS))
+        multi = i == 0 and ((prim and (field is None or field in ARRAY_PARAMS or ptrs > 1)) or field in MULTI_FIELDS)
         t = ("[^]" if multi else "^") + t
     return t
 
@@ -173,7 +175,7 @@ def parse_params(plist):
         toks = p.split()
         name = toks[-1]
         typ = " ".join(toks[:-1])
-        res.append(f"{esc(name)}: {decl_type(typ)}")
+        res.append(f"{esc(name)}: {decl_type(typ, field=name)}")
     return res
 
 def proc_sig(ret, params):

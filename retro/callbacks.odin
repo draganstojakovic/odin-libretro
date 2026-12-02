@@ -39,19 +39,19 @@ VFS_Remove_Proc :: proc "c" (path: cstring) -> c.int
 
 VFS_Rename_Proc :: proc "c" (old_path: cstring, new_path: cstring) -> c.int
 
-VFS_Stat_Proc :: proc "c" (path: cstring, size: [^]i32) -> c.int
+VFS_Stat_Proc :: proc "c" (path: cstring, size: ^i32) -> c.int
 
-VFS_Stat_64_Proc :: proc "c" (path: cstring, size: [^]i64) -> c.int
+VFS_Stat_64_Proc :: proc "c" (path: cstring, size: ^i64) -> c.int
 
 VFS_Set_Readonly_Proc :: proc "c" (path: cstring, readonly: c.int) -> c.int
 
-VFS_Get_Mtime_Proc :: proc "c" (path: cstring, mtime: [^]i64) -> c.int
+VFS_Get_Mtime_Proc :: proc "c" (path: cstring, mtime: ^i64) -> c.int
 
 VFS_Set_Mtime_Proc :: proc "c" (path: cstring, mtime: i64) -> c.int
 
 VFS_Copy_Begin_Proc :: proc "c" (src: cstring, dst: cstring, flags: c.uint) -> ^VFS_Copy_Handle
 
-VFS_Copy_Step_Proc :: proc "c" (handle: ^VFS_Copy_Handle, max_bytes: i64, bytes_done: [^]i64, bytes_total: [^]i64) -> c.int
+VFS_Copy_Step_Proc :: proc "c" (handle: ^VFS_Copy_Handle, max_bytes: i64, bytes_done: ^i64, bytes_total: ^i64) -> c.int
 
 VFS_Copy_Close_Proc :: proc "c" (handle: ^VFS_Copy_Handle) -> c.int
 
@@ -65,7 +65,7 @@ VFS_Dirent_Get_Name_Proc :: proc "c" (dirstream: ^VFS_Dir_Handle) -> cstring
 
 VFS_Dirent_Is_Dir_Proc :: proc "c" (dirstream: ^VFS_Dir_Handle) -> bool
 
-VFS_Dirent_Stat_Proc :: proc "c" (dirstream: ^VFS_Dir_Handle, size: [^]i64, mtime: [^]i64) -> c.int
+VFS_Dirent_Stat_Proc :: proc "c" (dirstream: ^VFS_Dir_Handle, size: ^i64, mtime: ^i64) -> c.int
 
 VFS_Closedir_Proc :: proc "c" (dirstream: ^VFS_Dir_Handle) -> c.int
 
@@ -75,7 +75,7 @@ VFS_Write_At_Proc :: proc "c" (stream: ^VFS_File_Handle, s: rawptr, len_: u64, o
 
 VFS_View_Proc :: proc "c" (stream: ^VFS_File_Handle, len_: u64, ptr: ^[^]u8) -> i64
 
-VFS_Map_Proc :: proc "c" (stream: ^VFS_File_Handle, len_: [^]i64) -> [^]u8
+VFS_Map_Proc :: proc "c" (stream: ^VFS_File_Handle, len_: ^i64) -> [^]u8
 
 VFS_Identity_Proc :: proc "c" (stream: ^VFS_File_Handle, id: ^VFS_File_Identity) -> bool
 
@@ -95,7 +95,7 @@ MIDI_Input_Enabled_Proc :: proc "c" () -> bool
 
 MIDI_Output_Enabled_Proc :: proc "c" () -> bool
 
-MIDI_Read_Proc :: proc "c" (byte: [^]u8) -> bool
+MIDI_Read_Proc :: proc "c" (byte: ^u8) -> bool
 
 MIDI_Write_Proc :: proc "c" (byte: u8, delta_time: u32) -> bool
 
@@ -143,7 +143,7 @@ Location_Start_Proc :: proc "c" () -> bool
 
 Location_Stop_Proc :: proc "c" ()
 
-Location_Get_Position_Proc :: proc "c" (lat: [^]f64, lon: [^]f64, horiz_accuracy: [^]f64, vert_accuracy: [^]f64) -> bool
+Location_Get_Position_Proc :: proc "c" (lat: ^f64, lon: ^f64, horiz_accuracy: ^f64, vert_accuracy: ^f64) -> bool
 
 Location_Lifetime_Status_Proc :: proc "c" ()
 
