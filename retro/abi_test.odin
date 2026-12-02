@@ -106,22 +106,6 @@ structs_match_c :: proc(t: ^testing.T) {
 	}
 }
 
-// Every struct defined in the vendored header must be in STRUCT_CASES.
-@(test)
-struct_table_covers_header :: proc(t: ^testing.T) {
-	data, err := os.read_entire_file(THIRD_PARTY + "/libretro.h", context.temp_allocator)
-	if !testing.expect(t, err == nil) {return}
-	n := 0
-	rest := string(data)
-	for line in strings.split_lines_iterator(&rest) {
-		if strings.has_prefix(line, "struct retro_") && strings.has_suffix(strings.trim_space(line), "{") ||
-		   strings.has_prefix(line, "struct retro_") && !strings.contains(line, ";") && !strings.contains(line, "(") {
-			n += 1
-		}
-	}
-	testing.expectf(t, n <= len(STRUCT_CASES), "header has %d struct definitions, table has %d", n, len(STRUCT_CASES))
-}
-
 // Compile-time proof that single-value out-params are plain pointers.
 @(test)
 callback_signatures_compile :: proc(t: ^testing.T) {
@@ -130,4 +114,103 @@ callback_signatures_compile :: proc(t: ^testing.T) {
 	midi: MIDI_Read_Proc = proc "c" (byte: ^u8) -> bool {return false}
 	pos: Location_Get_Position_Proc = proc "c" (lat, lon, h, v: ^f64) -> bool {return false}
 	testing.expect(t, stat != nil && step != nil && midi != nil && pos != nil)
+}
+
+// ---- exact coverage: the generated tables must match an independent scan of the header ----
+
+strip_comments :: proc(text: string) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	i := 0
+	for i < len(text) {
+		if strings.has_prefix(text[i:], "/*") {
+			end := strings.index(text[i + 2:], "*/")
+			i += 2 + end + 2 if end >= 0 else len(text)
+		} else if strings.has_prefix(text[i:], "//") {
+			for i < len(text) && text[i] != '\n' {i += 1}
+		} else {
+			strings.write_byte(&b, text[i])
+			i += 1
+		}
+	}
+	return strings.to_string(b)
+}
+
+is_ident_byte :: proc(c: u8) -> bool {
+	return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+read_ident :: proc(text: string, at: int) -> string {
+	end := at
+	for end < len(text) && is_ident_byte(text[end]) {end += 1}
+	return text[at:end]
+}
+
+// names_before_brace finds `<marker><ident>` followed (after any whitespace) by '{'.
+names_before_brace :: proc(text, marker: string) -> map[string]bool {
+	found := make(map[string]bool, allocator = context.temp_allocator)
+	for i := 0; i < len(text); i += 1 {
+		if !strings.has_prefix(text[i:], marker) || (i > 0 && is_ident_byte(text[i - 1])) {continue}
+		name := read_ident(text, i + len(marker))
+		j := i + len(marker) + len(name)
+		for j < len(text) && strings.is_space(rune(text[j])) {j += 1}
+		if j < len(text) && text[j] == '{' {found[name] = true}
+	}
+	return found
+}
+
+// expect_same_set reports every name missing from either side.
+expect_same_set :: proc(t: ^testing.T, what: string, header: map[string]bool, table: map[string]bool) {
+	for name in header {
+		testing.expectf(t, name in table, "%s %q is in libretro.h but not in the generated table", what, name)
+	}
+	for name in table {
+		testing.expectf(t, name in header, "%s %q is in the generated table but not in libretro.h", what, name)
+	}
+}
+
+@(test)
+header_coverage_is_exact :: proc(t: ^testing.T) {
+	raw, err := os.read_entire_file(THIRD_PARTY + "/libretro.h", context.temp_allocator)
+	if !testing.expect(t, err == nil) {return}
+	text := strip_comments(string(raw))
+
+	// #define RETRO_*: every name is a generated constant or listed as hand-written.
+	defines := make(map[string]bool, allocator = context.temp_allocator)
+	rest := text
+	for line in strings.split_lines_iterator(&rest) {
+		if strings.has_prefix(line, "#define RETRO_") {
+			defines[read_ident(line, len("#define RETRO_"))] = true
+		}
+	}
+	table := make(map[string]bool, allocator = context.temp_allocator)
+	for c in CONSTANT_CASES {table[c.c_name[len("RETRO_"):]] = true}
+	for name in HEADER_ONLY_DEFINES {table[name] = true}
+	expect_same_set(t, "define", defines, table)
+
+	structs := names_before_brace(text, "struct retro_")
+	table = make(map[string]bool, allocator = context.temp_allocator)
+	for s in STRUCT_CASES {table[s.c_name[len("struct retro_"):]] = true}
+	expect_same_set(t, "struct", structs, table)
+
+	enums := names_before_brace(text, "enum retro_")
+	table = make(map[string]bool, allocator = context.temp_allocator)
+	for name in ENUM_NAMES {table[name[len("retro_"):]] = true}
+	expect_same_set(t, "enum", enums, table)
+
+	// typedef'd callbacks: `typedef ... (RETRO_CALLCONV *retro_x_t)(...)`
+	procs := make(map[string]bool, allocator = context.temp_allocator)
+	rest = text
+	for line in strings.split_lines_iterator(&rest) {
+		if !strings.contains(line, "typedef") {continue}
+		if at := strings.index(line, "RETRO_CALLCONV"); at >= 0 {
+			star := strings.index_byte(line[at:], '*')
+			if star < 0 {continue}
+			k := at + star + 1
+			for k < len(line) && line[k] == ' ' {k += 1}
+			procs[read_ident(line, k)] = true
+		}
+	}
+	table = make(map[string]bool, allocator = context.temp_allocator)
+	for name in PROC_TYPEDEF_NAMES {table[name] = true}
+	expect_same_set(t, "callback typedef", procs, table)
 }

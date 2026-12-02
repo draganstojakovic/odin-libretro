@@ -354,3 +354,12 @@ CONSTANT_CASES := [?]Constant_Case{
 	{"RETRO_EXEC_MEM_MODE_WX_TOGGLE", EXEC_MEM_MODE_WX_TOGGLE},
 	{"RETRO_EXEC_MEM_MODE_DUAL_MAP", EXEC_MEM_MODE_DUAL_MAP},
 }
+
+// Header defines that are intentionally not generated (hand-written in helpers.odin).
+HEADER_ONLY_DEFINES := [?]string{
+	"DEVICE_SUBCLASS",
+	"HW_FRAME_BUFFER_VALID",
+	"SENSOR_BASE",
+	"SENSOR_INDEX",
+	"SENSOR_SUBDEVICE",
+}
