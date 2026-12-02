@@ -22,20 +22,9 @@ parse_kv :: proc(out: string) -> map[string]i64 {
 
 @(test)
 constants_match_c :: proc(t: ^testing.T) {
-	b := strings.builder_make(context.temp_allocator)
-	fmt.sbprint(&b, "int main(void){\n")
-	for c in CONSTANT_CASES {
-		fmt.sbprintf(&b, "printf(\"%s %%lld\\n\", (long long)(%s));\n", c.c_name, c.c_name)
-	}
-	fmt.sbprint(&b, "printf(\"SUBCLASS %lld\\n\", (long long)RETRO_DEVICE_SUBCLASS(1, 2));\n")
-	fmt.sbprint(&b, "printf(\"SENSOR %lld\\n\", (long long)RETRO_SENSOR_SUBDEVICE(3, 5));\n")
-	fmt.sbprint(&b, "printf(\"SIDX %lld\\n\", (long long)(RETRO_SENSOR_INDEX(0x305) * 1000 + RETRO_SENSOR_BASE(0x305)));\n")
-	fmt.sbprint(&b, "printf(\"HWFB %lld\\n\", (long long)((uintptr_t)RETRO_HW_FRAME_BUFFER_VALID == (uintptr_t)-1));\n")
-	fmt.sbprint(&b, "return 0;}\n")
-
-	out, ok := c_run(t, strings.to_string(b))
+	out, ok := c_run(t, "constants")
 	if !ok {
-		fmt.println("no C compiler; skipping")
+		fmt.println("no C fixtures; skipping")
 		return
 	}
 	got := parse_kv(out)
@@ -52,19 +41,9 @@ constants_match_c :: proc(t: ^testing.T) {
 
 @(test)
 enums_match_c :: proc(t: ^testing.T) {
-	b := strings.builder_make(context.temp_allocator)
-	fmt.sbprint(&b, "int main(void){\n")
-	for c in ENUM_SIZE_CASES {
-		fmt.sbprintf(&b, "printf(\"%s %%lld\\n\", (long long)(%s));\n", c.c_name, c.c_name)
-	}
-	for c in ENUM_VALUE_CASES {
-		fmt.sbprintf(&b, "printf(\"%s %%lld\\n\", (long long)(%s));\n", c.c_name, c.c_name)
-	}
-	fmt.sbprint(&b, "return 0;}\n")
-
-	out, ok := c_run(t, strings.to_string(b))
+	out, ok := c_run(t, "enums")
 	if !ok {
-		fmt.println("no C compiler; skipping")
+		fmt.println("no C fixtures; skipping")
 		return
 	}
 	got := parse_kv(out)
@@ -80,20 +59,9 @@ enums_match_c :: proc(t: ^testing.T) {
 
 @(test)
 structs_match_c :: proc(t: ^testing.T) {
-	b := strings.builder_make(context.temp_allocator)
-	fmt.sbprint(&b, "int main(void){\n")
-	for s in STRUCT_CASES {
-		fmt.sbprintf(&b, "printf(\"%s|#size %%lld\\n\", (long long)sizeof(%s));\n", s.c_name, s.c_name)
-		fmt.sbprintf(&b, "printf(\"%s|#align %%lld\\n\", (long long)_Alignof(%s));\n", s.c_name, s.c_name)
-		for f in s.fields {
-			fmt.sbprintf(&b, "printf(\"%s|%s %%lld\\n\", (long long)offsetof(%s, %s));\n", s.c_name, f.name, s.c_name, f.name)
-		}
-	}
-	fmt.sbprint(&b, "return 0;}\n")
-
-	out, ok := c_run(t, strings.to_string(b))
+	out, ok := c_run(t, "structs")
 	if !ok {
-		fmt.println("no C compiler; skipping")
+		fmt.println("no C fixtures; skipping")
 		return
 	}
 	got := parse_kv(out)

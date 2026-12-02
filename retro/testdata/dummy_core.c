@@ -8,7 +8,11 @@
 #ifndef DUMMY_API_VERSION
 #define DUMMY_API_VERSION RETRO_API_VERSION
 #endif
+#ifdef _WIN32
+#define EXPORT __declspec(dllexport)
+#else
 #define EXPORT __attribute__((visibility("default")))
+#endif
 
 /* State the test reads back with dlsym. */
 EXPORT int dummy_inited, dummy_deinit_count, dummy_loaded, dummy_frames, dummy_resets;

@@ -65,8 +65,8 @@ dummy_int :: proc(handle: dynlib.Library, name: string) -> ^c.int {
 
 @(test)
 dummy_core_lifecycle :: proc(t: ^testing.T) {
-	if _, found := find_cc(); !found {
-		fmt.println("no C compiler; skipping")
+	if !can_build_c() {
+		fmt.println("no C fixtures; skipping")
 		return
 	}
 	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
@@ -167,14 +167,14 @@ dummy_core_lifecycle :: proc(t: ^testing.T) {
 
 @(test)
 dummy_core_missing_symbol :: proc(t: ^testing.T) {
-	if _, found := find_cc(); !found {
-		fmt.println("no C compiler; skipping")
+	if !can_build_c() {
+		fmt.println("no C fixtures; skipping")
 		return
 	}
 	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
 	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
 	defer os.remove_all(dir)
-	lib, built := build_dummy_core(t, dir, "-DDUMMY_OMIT_UNSERIALIZE")
+	lib, built := build_dummy_core(t, dir, .Omit_Unserialize)
 	if !built {return}
 
 	core, err := load_core(lib)
@@ -185,14 +185,14 @@ dummy_core_missing_symbol :: proc(t: ^testing.T) {
 
 @(test)
 dummy_core_bad_api_version :: proc(t: ^testing.T) {
-	if _, found := find_cc(); !found {
-		fmt.println("no C compiler; skipping")
+	if !can_build_c() {
+		fmt.println("no C fixtures; skipping")
 		return
 	}
 	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
 	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
 	defer os.remove_all(dir)
-	lib, built := build_dummy_core(t, dir, "-DDUMMY_API_VERSION=2")
+	lib, built := build_dummy_core(t, dir, .API_2)
 	if !built {return}
 
 	core, err := load_core(lib)
@@ -203,14 +203,14 @@ dummy_core_bad_api_version :: proc(t: ^testing.T) {
 
 @(test)
 dummy_core_optional_controller_port :: proc(t: ^testing.T) {
-	if _, found := find_cc(); !found {
-		fmt.println("no C compiler; skipping")
+	if !can_build_c() {
+		fmt.println("no C fixtures; skipping")
 		return
 	}
 	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
 	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
 	defer os.remove_all(dir)
-	lib, built := build_dummy_core(t, dir, "-DDUMMY_OMIT_CONTROLLER_PORT")
+	lib, built := build_dummy_core(t, dir, .Omit_Controller_Port)
 	if !built {return}
 
 	core, err := load_core(lib)
@@ -224,7 +224,7 @@ load_non_library_file :: proc(t: ^testing.T) {
 	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
 	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
 	defer os.remove_all(dir)
-	path := fmt.tprintf("%s/libgarbage.so", dir)
+	path := fmt.tprintf("%s/libgarbage%s", dir, LIB_EXT)
 	if !testing.expect(t, os.write_entire_file(path, "this is not an ELF file") == nil) {return}
 
 	core, err := load_core(path)
@@ -235,7 +235,7 @@ load_non_library_file :: proc(t: ^testing.T) {
 	testing.expect_value(t, core.error, "")
 
 	// A bare name is resolved by the dynamic linker: failures there carry the linker text too.
-	core, err = load_core("libretro_test_no_such_core.so")
+	core, err = load_core(fmt.tprintf("libretro_test_no_such_core%s", LIB_EXT))
 	testing.expect_value(t, err, Load_Error.Library_Load_Failed)
 	testing.expect(t, len(core.error) > 0)
 	unload_core(&core)
