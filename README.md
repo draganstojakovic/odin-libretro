@@ -5,11 +5,13 @@ Odin bindings for [libretro](https://www.libretro.com/) (`libretro.h`, API v1) a
 
 Package `retro` lives in `retro/`. Naming: types are `Ada_Case` with acronyms upper-cased (`HW_Render_Callback`,
 `HDR_Metadata`); enum members upper-case acronym tokens and any token containing a digit (`HW_Context_Type.OPENGLES2`, `.OPENGL_Core`,
-`Message_Target.OSD`); `Key` and `Key_Mod` members are fully upper-case; struct fields keep the C names, lower-cased (`refresh_min_mhz`). Prefixes are dropped: `retro_system_info` is `retro.System_Info`,
+`Message_Target.OSD`); `Key` and `Key_Mod` members are fully upper-case; struct fields keep the C names, lower-cased; the only rename is `refresh_min_mHz`/`refresh_max_mHz`, which become
+`refresh_min_millihz`/`refresh_max_millihz` (the unit is millihertz). Prefixes are dropped: `retro_system_info` is `retro.System_Info`,
 `RETRO_ENVIRONMENT_SET_PIXEL_FORMAT` is `retro.ENVIRONMENT_SET_PIXEL_FORMAT`, callback types end in `_Proc`.
 
 ```odin
-import retro "odin-libretro/retro"
+import retro "odin-libretro:retro" // build with -collection:odin-libretro=/path/to/odin-libretro
+// or, without a collection: import retro "../odin-libretro/retro" (path relative to your file)
 
 core, err := retro.load_core("./genesis_plus_gx_libretro.so")
 if err != .None {
@@ -42,7 +44,8 @@ The import path depends on your setup: use a relative path or `-collection:odin-
 
 `constants.odin`, `enums.odin`, `callbacks.odin` and `structs.odin` are generated from the vendored
 header by `python3 tools/gen.py`. Hand-written code: `helpers.odin`, `loader.odin`.
-`third_party/libretro.h` is upstream RetroArch (commit in `third_party/README.md`).
+`third_party/libretro.h` is the upstream RetroArch header (`RETRO_API_VERSION` 1) at
+commit `325b5cc96bdfe1ff67b184f95dd8c43c2638ebb2` of `libretro-common/include/libretro.h`; see `third_party/README.md`.
 
 ## Platforms
 

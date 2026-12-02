@@ -27,8 +27,8 @@ STRUCT_CASES := [?]Struct_Case{
 		{"native_height", offset_of(Display_Geometry, native_height)},
 		{"width_mm", offset_of(Display_Geometry, width_mm)},
 		{"height_mm", offset_of(Display_Geometry, height_mm)},
-		{"refresh_min_mHz", offset_of(Display_Geometry, refresh_min_mhz)},
-		{"refresh_max_mHz", offset_of(Display_Geometry, refresh_max_mhz)},
+		{"refresh_min_mHz", offset_of(Display_Geometry, refresh_min_millihz)},
+		{"refresh_max_mHz", offset_of(Display_Geometry, refresh_max_millihz)},
 	}},
 	{"struct retro_display_color_caps", size_of(Display_Color_Caps), align_of(Display_Color_Caps), {
 		{"peak_nits", offset_of(Display_Color_Caps, peak_nits)},

@@ -35,8 +35,8 @@ Display_Geometry :: struct {
 	native_height: c.uint,
 	width_mm: c.uint,
 	height_mm: c.uint,
-	refresh_min_mhz: c.uint,
-	refresh_max_mhz: c.uint,
+	refresh_min_millihz: c.uint,
+	refresh_max_millihz: c.uint,
 }
 
 Display_Color_Caps :: struct {

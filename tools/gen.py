@@ -127,8 +127,11 @@ for c, o, cp, ms in enums:
     for n, v in ms:
         enum_members[n] = f"int({o}.{member_name(n[len(cp):], c in UPPER_MEMBERS)})"
 
+# The one deliberate deviation from the C names: "mHz" is millihertz, which lower-cases to a misleading "mhz".
+FIELD_RENAMES = {"refresh_min_mHz": "refresh_min_millihz", "refresh_max_mHz": "refresh_max_millihz"}
+
 def field_name(n):
-    return esc(n.lower())
+    return esc(FIELD_RENAMES.get(n, n.lower()))
 
 def esc(n):
     return n + "_" if n in KEYWORDS else n

@@ -206,7 +206,7 @@ naming_rules :: proc(t: ^testing.T) {
 	testing.expect_value(t, int(HW_Context_Type.RSX), 11)
 	testing.expect_value(t, int(Camera_Buffer.OPENGL_Texture), 0)
 	// names must exist with these spellings (compile-time check)
-	_ = Display_Geometry{}.refresh_min_mhz
+	_ = Display_Geometry{}.refresh_min_millihz
 	_ = HDR_Metadata{}.version
 	_ = Get_CPU_Features_Proc(nil)
 	_ = Camera_Frame_OPENGL_Texture_Proc(nil)
