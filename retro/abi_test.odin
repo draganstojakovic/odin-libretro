@@ -45,3 +45,30 @@ constants_match_c :: proc(t: ^testing.T) {
 	testing.expect_value(t, got["HWFB"], i64(1))
 	testing.expect_value(t, HW_FRAME_BUFFER_VALID, ~uintptr(0))
 }
+
+@(test)
+enums_match_c :: proc(t: ^testing.T) {
+	b := strings.builder_make(context.temp_allocator)
+	fmt.sbprint(&b, "int main(void){\n")
+	for c in ENUM_SIZE_CASES {
+		fmt.sbprintf(&b, "printf(\"%s %%lld\\n\", (long long)(%s));\n", c.c_name, c.c_name)
+	}
+	for c in ENUM_VALUE_CASES {
+		fmt.sbprintf(&b, "printf(\"%s %%lld\\n\", (long long)(%s));\n", c.c_name, c.c_name)
+	}
+	fmt.sbprint(&b, "return 0;}\n")
+
+	out, ok := c_run(t, strings.to_string(b))
+	if !ok {
+		fmt.println("no C compiler; skipping")
+		return
+	}
+	got := parse_kv(out)
+	for c in ENUM_SIZE_CASES {
+		testing.expectf(t, got[c.c_name] == c.value, "%s: C=%d odin=%d", c.c_name, got[c.c_name], c.value)
+	}
+	for c in ENUM_VALUE_CASES {
+		v, found := got[c.c_name]
+		testing.expectf(t, found && v == c.value, "%s: C=%d odin=%d", c.c_name, v, c.value)
+	}
+}
