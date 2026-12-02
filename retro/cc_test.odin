@@ -49,3 +49,15 @@ c_run :: proc(t: ^testing.T, source: string) -> (stdout: string, ok: bool) {
 	run_cmd(t, {cc, "-I", THIRD_PARTY, "-o", bin, c_path}) or_return
 	return run_cmd(t, {bin})
 }
+
+// build_dummy_core compiles testdata/dummy_core.c into dir and returns the library path.
+build_dummy_core :: proc(t: ^testing.T, dir: string, defines: ..string) -> (path: string, ok: bool) {
+	cc := find_cc() or_return
+	path = strings.concatenate({dir, "/libdummy_core.so"}, context.temp_allocator)
+	cmd := make([dynamic]string, context.temp_allocator)
+	append(&cmd, cc, "-shared", "-fPIC", "-I", THIRD_PARTY, "-o", path)
+	for d in defines {append(&cmd, d)}
+	append(&cmd, #directory + "testdata/dummy_core.c")
+	run_cmd(t, cmd[:]) or_return
+	return path, true
+}
