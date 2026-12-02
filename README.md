@@ -5,8 +5,9 @@ Odin bindings for [libretro](https://www.libretro.com/) (`libretro.h`, API v1) a
 
 Package `retro` lives in `retro/`. Naming: types are `Ada_Case` with acronyms upper-cased (`HW_Render_Callback`,
 `HDR_Metadata`); enum members upper-case acronym tokens and any token containing a digit (`HW_Context_Type.OPENGLES2`, `.OPENGL_Core`,
-`Message_Target.OSD`); `Key` and `Key_Mod` members are fully upper-case; struct fields keep the C names, lower-cased; the only rename is `refresh_min_mHz`/`refresh_max_mHz`, which become
-`refresh_min_millihz`/`refresh_max_millihz` (the unit is millihertz). Prefixes are dropped: `retro_system_info` is `retro.System_Info`,
+`Message_Target.OSD`); `Key` and `Key_Mod` members are fully upper-case; struct fields keep the C names, lower-cased. The deliberate renames are `refresh_min_mHz`/`refresh_max_mHz`, which become
+`refresh_min_millihz`/`refresh_max_millihz` (the unit is millihertz), and a trailing underscore on names that are Odin
+keywords or builtins (`map_`, `len_`). Prefixes are dropped: `retro_system_info` is `retro.System_Info`,
 `RETRO_ENVIRONMENT_SET_PIXEL_FORMAT` is `retro.ENVIRONMENT_SET_PIXEL_FORMAT`, callback types end in `_Proc`.
 
 ```odin
@@ -14,11 +15,12 @@ import retro "odin-libretro:retro" // build with -collection:odin-libretro=/path
 // or, without a collection: import retro "../odin-libretro/retro" (path relative to your file)
 
 core, err := retro.load_core("./genesis_plus_gx_libretro.so")
+defer retro.unload_core(&core) // after a failed load it frees core.error
 if err != .None {
-	fmt.eprintln("load failed:", err, core.missing)
+	// which field is set depends on err: error, missing or api_version_got (see below)
+	fmt.eprintln("load failed:", err, core.error, core.missing, core.api_version_got)
 	return
 }
-defer retro.unload_core(&core)
 
 core.set_environment(my_environment) // all six callbacks must be set before core_init / core_load_game
 core.set_video_refresh(my_video)
@@ -38,7 +40,6 @@ Loader errors: `Library_Not_Found` (path with a directory part, no such file), `
 Pass a failed `Core` to `unload_core` to free `core.error`.
 `retro_set_controller_port_device` is optional, so `core.set_controller_port_device` may be nil.
 `unload_core` calls `retro_unload_game` (if `core_load_game` succeeded) and `retro_deinit` (if `core_init` ran), then closes the library.
-The import path depends on your setup: use a relative path or `-collection:odin-libretro=<dir>`.
 
 ## Layout and regeneration
 

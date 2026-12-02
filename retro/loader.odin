@@ -115,7 +115,10 @@ core_init :: proc(core: ^Core) {
 }
 
 // core_load_game calls retro_load_game and records success so unload_core runs retro_unload_game.
+// A game that is still loaded is unloaded first. Returns false if the core has no load_game.
 core_load_game :: proc(core: ^Core, game: ^Game_Info) -> bool {
+	if core.load_game == nil {return false}
+	core_unload_game(core)
 	core.game_loaded = core.load_game(game)
 	return core.game_loaded
 }
@@ -142,6 +145,6 @@ unload_core :: proc(core: ^Core) {
 	}
 	if core.error != "" {
 		delete(core.error, core.allocator)
-		core.error = ""
 	}
+	core^ = {} // no stale procs: later calls see nil instead of unmapped code
 }

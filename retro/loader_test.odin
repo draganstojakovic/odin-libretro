@@ -240,3 +240,29 @@ load_non_library_file :: proc(t: ^testing.T) {
 	testing.expect(t, len(core.error) > 0)
 	unload_core(&core)
 }
+
+@(test)
+unloaded_core_has_no_procs :: proc(t: ^testing.T) {
+	if !can_build_c() {
+		fmt.println("no C fixtures; skipping")
+		return
+	}
+	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
+	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
+	defer os.remove_all(dir)
+	lib, built := build_dummy_core(t, dir)
+	if !built {return}
+
+	core, err := load_core(lib)
+	if !testing.expect_value(t, err, Load_Error.None) {return}
+	core.set_environment(env_cb)
+	core_init(&core)
+	game := Game_Info{path = "g.bin"}
+	testing.expect(t, core_load_game(&core, &game))
+	testing.expect(t, core_load_game(&core, &game)) // a second load unloads the first
+	unload_core(&core)
+	testing.expect(t, core.run == nil && core.init == nil && core.__handle == nil)
+	core_init(&core) // must be a harmless no-op now
+	testing.expect(t, !core.initialized)
+	testing.expect(t, !core_load_game(&core, &game))
+}

@@ -68,9 +68,10 @@ echo "Wine prefix: $WINEPREFIX ($(wine cmd /c ver 2>/dev/null | tr -d '\r' | gre
 export RETRO_FIXTURES
 RETRO_FIXTURES=$(winepath -w "$OUT/fixtures")
 cd "$OUT"
-status=0
-wine retro_test.exe 2>&1 | tee "$OUT/test.log" || status=$?
+set +e
+wine retro_test.exe 2>&1 | tee "$OUT/test.log"
 status=${PIPESTATUS[0]}
+set -e
 if [[ $status -ne 0 ]] || ! grep -q "successful" "$OUT/test.log"; then
     echo "Windows test run FAILED (exit $status)" >&2
     exit 1
