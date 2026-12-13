@@ -1,0 +1,64 @@
+# Verifies, packages and publishes a release for every v* tag. A manual run only builds the archives (dry run).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version used to name the archives in a dry run (e.g. v0.1.0)
+        required: false
+        default: v0.0.0-dryrun
+
+permissions:
+  contents: read
+
+env:
+  ODIN_RELEASE: dev-2026-11
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same Odin install as ci.yml (pinned release, SHA-256 checked).
+      - name: Install Odin
+        run: |
+          curl -fsSL -o odin.tar.gz \
+            "https://github.com/odin-lang/Odin/releases/download/$ODIN_RELEASE/odin-linux-amd64-$ODIN_RELEASE.tar.gz"
+          echo "65c9f6e97d6f8a30930e151f270ce5aeaa98fe8b2ba49fe067394e2af04f7618  odin.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/odin"
+          tar -xzf odin.tar.gz -C "$RUNNER_TEMP/odin" --strip-components=1
+          rm odin.tar.gz
+          echo "$RUNNER_TEMP/odin" >> "$GITHUB_PATH"
+
+      - name: Test
+        run: make test
+
+      - name: Check
+        run: make check
+
+      - name: Generated files are up to date
+        run: make gen-check
+
+      - name: Package
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+        run: tools/package.sh "$TAG" dist
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS.txt

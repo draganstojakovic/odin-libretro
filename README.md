@@ -44,6 +44,14 @@ Pass a failed `Core` to `unload_core` to free `core.error`.
 A complete, compiled example (load, pixel-format handshake, game data, three frames) is `examples/minimal/main.odin`:
 `odin run examples/minimal -collection:odin-libretro=$PWD -- core.so game.bin`.
 
+## Installation
+
+Download `odin-libretro-<tag>.tar.gz` (or `.zip`) from the releases page, or clone the repository, and copy the `retro/` directory
+into your project. Then `import "retro"` (path relative to the importing package; use a subdirectory such as `vendor/retro` and
+`import "vendor/retro"` with `-collection`, or `import retro "odin-libretro:retro"` as shown above).
+Release archives contain only the runtime sources, `examples/minimal`, `README.md`, `LICENSE` and `third_party/LIBRETRO.txt`;
+`SHA256SUMS.txt` is attached to each release.
+
 ## Footguns (C ABI and lifetimes)
 
 - Environment callbacks are yours to write: the library does not dispatch the ~100 `ENVIRONMENT_*` commands. Answer `false` for
