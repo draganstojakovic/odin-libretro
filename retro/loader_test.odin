@@ -123,7 +123,7 @@ dummy_core_lifecycle :: proc(t: ^testing.T) {
 	testing.expect_value(t, info.library_name, cstring("Dummy"))
 	testing.expect_value(t, info.valid_extensions, cstring("bin"))
 
-	core.set_environment(env_cb)
+	core_set_environment(&core, env_cb)
 	core.set_video_refresh(video_cb)
 	core.set_audio_sample(audio_cb)
 	core.set_audio_sample_batch(batch_cb)
@@ -131,7 +131,7 @@ dummy_core_lifecycle :: proc(t: ^testing.T) {
 	core.set_input_state(input_cb)
 
 	testing.expect_value(t, inited^, 0)
-	core_init(&core)
+	testing.expect_value(t, core_init(&core), Init_Error.None)
 	testing.expect_value(t, inited^, 1)
 
 	av: System_AV_Info
@@ -283,14 +283,14 @@ unloaded_core_has_no_procs :: proc(t: ^testing.T) {
 
 	core, err := load_core(lib)
 	if !testing.expect_value(t, err, Load_Error.None) {return}
-	core.set_environment(env_cb)
-	core_init(&core)
+	core_set_environment(&core, env_cb)
+	testing.expect_value(t, core_init(&core), Init_Error.None)
 	game := Game_Info{path = "g.bin"}
 	testing.expect(t, core_load_game(&core, &game))
 	testing.expect(t, core_load_game(&core, &game)) // a second load unloads the first
 	unload_core(&core)
 	testing.expect(t, core.run == nil && core.init == nil && core.__handle == nil)
-	core_init(&core) // must be a harmless no-op now
+	testing.expect_value(t, core_init(&core), Init_Error.Not_Loaded)
 	testing.expect(t, !core.initialized)
 	testing.expect(t, !core_load_game(&core, &game))
 }
@@ -308,7 +308,7 @@ with_dummy :: proc(t: ^testing.T, dir: string, variant: Dummy_Variant) -> (core:
 		unload_core(&core)
 		return
 	}
-	core.set_environment(env_cb)
+	core_set_environment(&core, env_cb)
 	core.set_video_refresh(video_cb)
 	core.set_audio_sample(audio_cb)
 	core.set_audio_sample_batch(batch_cb)
@@ -332,7 +332,7 @@ dummy_core_environment_round_trip :: proc(t: ^testing.T) {
 	defer dynlib.unload_library(keep)
 	defer unload_core(&core)
 
-	core_init(&core)
+	testing.expect_value(t, core_init(&core), Init_Error.None)
 	game := Game_Info{path = "g.bin"}
 	testing.expect(t, core_load_game(&core, &game))
 	testing.expect_value(t, dummy_int(keep, "dummy_env_ok")^, 4)
@@ -360,7 +360,7 @@ dummy_core_load_fails :: proc(t: ^testing.T) {
 	core, keep, ok := with_dummy(t, dir, .Load_Fails)
 	if !ok {return}
 	defer dynlib.unload_library(keep)
-	core_init(&core)
+	testing.expect_value(t, core_init(&core), Init_Error.None)
 	game := Game_Info{path = "g.bin"}
 	testing.expect(t, !core_load_game(&core, &game))
 	testing.expect(t, !core.game_loaded)
@@ -384,7 +384,7 @@ dummy_core_load_game_special :: proc(t: ^testing.T) {
 	core, keep, ok := with_dummy(t, dir, .Special_OK)
 	if !ok {return}
 	defer dynlib.unload_library(keep)
-	core_init(&core)
+	testing.expect_value(t, core_init(&core), Init_Error.None)
 	games := [2]Game_Info{{path = "a.bin"}, {path = "b.bin"}}
 	testing.expect(t, core_load_game_special(&core, 1, games[:]))
 	testing.expect_value(t, dummy_int(keep, "dummy_special_count")^, 2)
@@ -406,4 +406,26 @@ load_directory_is_not_a_core :: proc(t: ^testing.T) {
 	core, err := load_core(dir)
 	testing.expect_value(t, err, Load_Error.Library_Load_Failed)
 	unload_core(&core)
+}
+
+@(test)
+init_before_set_environment_fails :: proc(t: ^testing.T) {
+	if !can_build_c() {
+		fmt.println("no C fixtures; skipping")
+		return
+	}
+	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
+	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
+	defer os.remove_all(dir)
+	lib, built := build_dummy_core(t, dir)
+	if !built {return}
+
+	core, err := load_core(lib)
+	if !testing.expect_value(t, err, Load_Error.None) {return}
+	defer unload_core(&core)
+	testing.expect_value(t, core_init(&core), Init_Error.Environment_Not_Set)
+	testing.expect(t, !core.initialized)
+	core_set_environment(&core, env_cb)
+	testing.expect_value(t, core_init(&core), Init_Error.None)
+	testing.expect(t, core.initialized)
 }

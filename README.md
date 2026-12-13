@@ -22,13 +22,14 @@ if err != .None {
 	return
 }
 
-core.set_environment(my_environment) // all six callbacks must be set before core_init / core_load_game
+retro.core_set_environment(&core, my_environment) // required before core_init, which returns an error otherwise
+// all six callbacks must be set before core_init / core_load_game
 core.set_video_refresh(my_video)
 core.set_audio_sample(my_audio)
 core.set_audio_sample_batch(my_audio_batch)
 core.set_input_poll(my_poll)
 core.set_input_state(my_input)
-retro.core_init(&core)
+if retro.core_init(&core) != .None {return}
 // Fill data/size with the file's bytes unless the core's System_Info.need_fullpath is set.
 game := retro.Game_Info{path = "game.bin"}
 retro.core_load_game(&core, &game)

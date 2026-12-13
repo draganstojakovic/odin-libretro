@@ -41,6 +41,7 @@ Core :: struct {
 	error:                      string, // Library_Load_Failed: the dynamic linker's message; freed by unload_core
 	api_version_got:            c.uint, // Bad_API_Version: the version the core reported
 	allocator:                  runtime.Allocator, // owns `error`
+	environment_set:            bool, // core_set_environment was called
 	initialized:                bool, // core_init was called and deinit is still pending
 	game_loaded:                bool, // core_load_game succeeded and unload_game is still pending
 }
@@ -107,11 +108,30 @@ load_core :: proc(path: string, allocator := context.allocator) -> (core: Core, 
 	return core, .None
 }
 
+Init_Error :: enum {
+	None,
+	Not_Loaded, // the Core has no bound procs (failed load or already unloaded)
+	Environment_Not_Set, // core_set_environment must run before core_init
+}
+
+// core_set_environment calls retro_set_environment and records it: core_init refuses to run before it.
+core_set_environment :: proc(core: ^Core, cb: Environment_Proc) {
+	if core.set_environment == nil {return}
+	core.set_environment(cb)
+	core.environment_set = true
+}
+
 // core_init calls retro_init and records it so unload_core runs retro_deinit.
-core_init :: proc(core: ^Core) {
-	if core.initialized || core.init == nil {return}
+// Fails with Environment_Not_Set (retro_init is not called) unless core_set_environment ran first.
+// A second call is a harmless no-op.
+@(require_results)
+core_init :: proc(core: ^Core) -> Init_Error {
+	if core.init == nil {return .Not_Loaded}
+	if core.initialized {return .None}
+	if !core.environment_set {return .Environment_Not_Set}
 	core.init()
 	core.initialized = true
+	return .None
 }
 
 // core_load_game calls retro_load_game and records success so unload_core runs retro_unload_game.

@@ -1,6 +1,6 @@
 ODIN ?= odin
 
-.PHONY: test check gen gen-check
+.PHONY: test check gen gen-check package-check
 
 test:
 	$(ODIN) test retro -define:ODIN_TEST_THREADS=1 -vet -strict-style
@@ -15,3 +15,7 @@ gen:
 # Fails if the committed generated files differ from what tools/gen.py produces.
 gen-check: gen
 	git diff --exit-code -- retro
+
+# Builds the release archives and proves a downstream project can compile against them.
+package-check:
+	tools/test_package.sh

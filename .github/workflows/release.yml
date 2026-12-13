@@ -48,6 +48,9 @@ jobs:
       - name: Generated files are up to date
         run: make gen-check
 
+      - name: Verify the package builds and compiles standalone
+        run: make package-check
+
       - name: Package
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}

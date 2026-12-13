@@ -1,4 +1,4 @@
-# Tests odin-libretro on Linux and Windows x64 for every push to master and every pull request.
+# Tests odin-libretro on Linux, macOS arm64 and Windows x64 for every push to master and every pull request.
 # The Odin release is pinned and checked against a SHA-256.
 name: CI
 
@@ -45,6 +45,33 @@ jobs:
 
       - name: Generated files are up to date
         run: make gen-check
+
+      - name: Release package builds and compiles standalone
+        run: make package-check
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Odin
+        run: |
+          curl -fsSL -o odin.tar.gz \
+            "https://github.com/odin-lang/Odin/releases/download/$ODIN_RELEASE/odin-macos-arm64-$ODIN_RELEASE.tar.gz"
+          echo "fa10eee280c8786758e3ff0b8fdd9355e1c9447b1f0b8c72764e25ee4ebc3e22  odin.tar.gz" | shasum -a 256 -c
+          mkdir -p "$RUNNER_TEMP/odin"
+          tar -xzf odin.tar.gz -C "$RUNNER_TEMP/odin" --strip-components=1
+          rm odin.tar.gz
+          echo "$RUNNER_TEMP/odin" >> "$GITHUB_PATH"
+
+      - name: Test
+        run: make test
+
+      - name: Check
+        run: make check
 
   windows:
     runs-on: windows-2025

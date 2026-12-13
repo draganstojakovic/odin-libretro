@@ -45,13 +45,16 @@ main :: proc() {
 	fmt.println("core:", info.library_name, info.library_version)
 
 	// Callbacks go in before init / load_game.
-	core.set_environment(environment)
+	retro.core_set_environment(&core, environment)
 	core.set_video_refresh(video_refresh)
 	core.set_audio_sample(audio_sample)
 	core.set_audio_sample_batch(audio_sample_batch)
 	core.set_input_poll(input_poll)
 	core.set_input_state(input_state)
-	retro.core_init(&core)
+	if init_err := retro.core_init(&core); init_err != .None {
+		fmt.eprintln("init failed:", init_err)
+		return
+	}
 
 	// The path and data must stay valid while the game is loaded.
 	game: retro.Game_Info
