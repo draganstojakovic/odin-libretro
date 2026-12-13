@@ -1,7 +1,9 @@
 /* Minimal libretro core for loader tests. Compile-time switches:
  *   -DDUMMY_API_VERSION=n        report another API version
  *   -DDUMMY_OMIT_UNSERIALIZE     do not export retro_unserialize
- *   -DDUMMY_OMIT_CONTROLLER_PORT do not export retro_set_controller_port_device */
+ *   -DDUMMY_OMIT_CONTROLLER_PORT do not export retro_set_controller_port_device
+ *   -DDUMMY_LOAD_FAILS           retro_load_game / retro_load_game_special return false
+ *   -DDUMMY_SPECIAL_OK           retro_load_game_special succeeds */
 #include <string.h>
 #include "libretro.h"
 
@@ -17,6 +19,8 @@
 /* State the test reads back with dlsym. */
 EXPORT int dummy_inited, dummy_deinit_count, dummy_loaded, dummy_frames, dummy_resets;
 EXPORT int dummy_pixel_format = -1, dummy_input_sum, dummy_cheat_index = -1;
+EXPORT int dummy_unload_count, dummy_special_count, dummy_env_ok, dummy_log_calls;
+EXPORT char dummy_option_value[16];
 
 static retro_environment_t env;
 static retro_video_refresh_t video;
@@ -96,21 +100,54 @@ EXPORT void retro_cheat_set(unsigned index, bool enabled, const char *code)
    if (enabled && code) dummy_cheat_index = (int)index;
 }
 
+/* Calls environment commands with real structs so the tests check the callback and struct ABI end to end. */
+static void exercise_environment(void)
+{
+   struct retro_variable defs[2] = {{"opt", "Option; a|b"}, {NULL, NULL}};
+   struct retro_variable get = {"opt", NULL};
+   struct retro_game_geometry geo = {0};
+   struct retro_log_callback log = {0};
+   int ok = 0;
+   ok += env(RETRO_ENVIRONMENT_SET_VARIABLES, defs) ? 1 : 0;
+   if (env(RETRO_ENVIRONMENT_GET_VARIABLE, &get) && get.value) {
+      strncpy(dummy_option_value, get.value, sizeof(dummy_option_value) - 1);
+      ok += 1;
+   }
+   geo.base_width = 320; geo.base_height = 240; geo.max_width = 640; geo.max_height = 480; geo.aspect_ratio = 4.0f / 3.0f;
+   ok += env(RETRO_ENVIRONMENT_SET_GEOMETRY, &geo) ? 1 : 0;
+   if (env(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log) && log.log) {
+      log.log(RETRO_LOG_INFO, "x=%d\n", 7);
+      ok += 1;
+   }
+   dummy_env_ok = ok;
+}
+
 EXPORT bool retro_load_game(const struct retro_game_info *game)
 {
    enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_XRGB8888;
    if (!game || !dummy_inited) return false;
+#ifdef DUMMY_LOAD_FAILS
+   return false;
+#endif
    if (!env(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt)) return false;
    dummy_pixel_format = (int)fmt;
+   exercise_environment();
    dummy_loaded = 1;
    return true;
 }
 EXPORT bool retro_load_game_special(unsigned type, const struct retro_game_info *info, size_t num)
 {
-   (void)type; (void)info; (void)num;
+   (void)type; (void)info;
+#if defined(DUMMY_SPECIAL_OK) && !defined(DUMMY_LOAD_FAILS)
+   dummy_special_count = (int)num;
+   dummy_loaded = 1;
+   return true;
+#else
+   (void)num;
    return false;
+#endif
 }
-EXPORT void retro_unload_game(void) { dummy_loaded = 0; }
+EXPORT void retro_unload_game(void) { dummy_loaded = 0; dummy_unload_count++; }
 EXPORT unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
 EXPORT void *retro_get_memory_data(unsigned id) { return id == RETRO_MEMORY_SYSTEM_RAM ? (void *)&dummy_frames : NULL; }
 EXPORT size_t retro_get_memory_size(unsigned id) { return id == RETRO_MEMORY_SYSTEM_RAM ? sizeof(int) : 0; }

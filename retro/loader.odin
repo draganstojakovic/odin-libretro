@@ -123,6 +123,15 @@ core_load_game :: proc(core: ^Core, game: ^Game_Info) -> bool {
 	return core.game_loaded
 }
 
+// core_load_game_special calls retro_load_game_special and records success so unload_core runs
+// retro_unload_game. A game that is still loaded is unloaded first. Returns false if the core has no load_game_special.
+core_load_game_special :: proc(core: ^Core, game_type: c.uint, games: []Game_Info) -> bool {
+	if core.load_game_special == nil {return false}
+	core_unload_game(core)
+	core.game_loaded = core.load_game_special(game_type, raw_data(games), c.size_t(len(games)))
+	return core.game_loaded
+}
+
 // core_unload_game calls retro_unload_game if a game is loaded.
 core_unload_game :: proc(core: ^Core) {
 	if core.game_loaded {
@@ -133,6 +142,9 @@ core_unload_game :: proc(core: ^Core) {
 
 // unload_core calls retro_unload_game (if core_load_game succeeded) and retro_deinit (if core_init ran)
 // in that order, then closes the library. Safe to call twice.
+// Lifetime: every pointer the core handed out (System_Info strings, memory from get_memory_data, ...) points into
+// the library image and dangles once this returns: copy what you keep first. Strings and buffers you gave the core
+// (Game_Info.path / data, option values) must stay valid until retro_unload_game / retro_deinit has run.
 unload_core :: proc(core: ^Core) {
 	core_unload_game(core)
 	if core.initialized {

@@ -14,6 +14,8 @@ VARIANTS = {  # same names and defines as DUMMY_FIXTURE_NAMES / DUMMY_DEFINES in
     "dummy_omit_unserialize": ["-DDUMMY_OMIT_UNSERIALIZE"],
     "dummy_api2": ["-DDUMMY_API_VERSION=2"],
     "dummy_omit_controller_port": ["-DDUMMY_OMIT_CONTROLLER_PORT"],
+    "dummy_load_fails": ["-DDUMMY_LOAD_FAILS"],
+    "dummy_special_ok": ["-DDUMMY_SPECIAL_OK"],
 }
 
 ap = argparse.ArgumentParser()

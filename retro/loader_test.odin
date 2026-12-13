@@ -25,6 +25,11 @@ Frame_Log :: struct {
 	last_w, last_h:                            c.uint,
 	last_pixel:                                u32,
 	pixel_format:                              c.int,
+	set_variables_key, set_variables_desc:     cstring,
+	geometry:                                  Game_Geometry,
+	log_calls:                                 int,
+	log_level:                                 Log_Level,
+	log_fmt:                                   cstring,
 }
 
 @(private = "file")
@@ -36,7 +41,30 @@ env_cb :: proc "c" (cmd: c.uint, data: rawptr) -> bool {
 		log_.pixel_format = (^c.int)(data)^
 		return true
 	}
+	switch cmd {
+	case ENVIRONMENT_SET_VARIABLES:
+		v := (^Variable)(data)
+		log_.set_variables_key, log_.set_variables_desc = v.key, v.value
+		return true
+	case ENVIRONMENT_GET_VARIABLE:
+		v := (^Variable)(data)
+		if v.key != "opt" {return false}
+		v.value = "b"
+		return true
+	case ENVIRONMENT_SET_GEOMETRY:
+		log_.geometry = (^Game_Geometry)(data)^
+		return true
+	case ENVIRONMENT_GET_LOG_INTERFACE:
+		(^Log_Callback)(data).log = log_cb
+		return true
+	}
 	return false
+}
+// Must not read `args`: Odin cannot read C varargs (see README).
+@(private = "file")
+log_cb :: proc "c" (level: Log_Level, fmt: cstring, #c_vararg args: ..any) {
+	log_.log_calls += 1
+	log_.log_level, log_.log_fmt = level, fmt
 }
 @(private = "file")
 video_cb :: proc "c" (data: rawptr, width, height: c.uint, pitch: c.size_t) {
@@ -265,4 +293,117 @@ unloaded_core_has_no_procs :: proc(t: ^testing.T) {
 	core_init(&core) // must be a harmless no-op now
 	testing.expect(t, !core.initialized)
 	testing.expect(t, !core_load_game(&core, &game))
+}
+
+// with_dummy loads a dummy core variant; the caller unloads it. The returned `keep` handle exposes the core's counters.
+@(private = "file")
+with_dummy :: proc(t: ^testing.T, dir: string, variant: Dummy_Variant) -> (core: Core, keep: dynlib.Library, ok: bool) {
+	lib := build_dummy_core(t, dir, variant) or_return
+	err: Load_Error
+	core, err = load_core(lib)
+	if !testing.expect_value(t, err, Load_Error.None) {return}
+	loaded: bool
+	keep, loaded = dynlib.load_library(lib)
+	if !testing.expect(t, loaded) {
+		unload_core(&core)
+		return
+	}
+	core.set_environment(env_cb)
+	core.set_video_refresh(video_cb)
+	core.set_audio_sample(audio_cb)
+	core.set_audio_sample_batch(batch_cb)
+	core.set_input_poll(poll_cb)
+	core.set_input_state(input_cb)
+	return core, keep, true
+}
+
+@(test)
+dummy_core_environment_round_trip :: proc(t: ^testing.T) {
+	if !can_build_c() {
+		fmt.println("no C fixtures; skipping")
+		return
+	}
+	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
+	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
+	defer os.remove_all(dir)
+	log_ = {}
+	core, keep, ok := with_dummy(t, dir, .Default)
+	if !ok {return}
+	defer dynlib.unload_library(keep)
+	defer unload_core(&core)
+
+	core_init(&core)
+	game := Game_Info{path = "g.bin"}
+	testing.expect(t, core_load_game(&core, &game))
+	testing.expect_value(t, dummy_int(keep, "dummy_env_ok")^, 4)
+	testing.expect_value(t, log_.set_variables_key, cstring("opt"))
+	testing.expect_value(t, log_.set_variables_desc, cstring("Option; a|b"))
+	testing.expect_value(t, string(cstring(rawptr(dynlib.symbol_address(keep, "dummy_option_value") or_else nil))), "b")
+	testing.expect_value(t, log_.geometry.base_width, 320)
+	testing.expect_value(t, log_.geometry.max_height, 480)
+	testing.expect_value(t, log_.geometry.aspect_ratio, f32(4.0 / 3.0))
+	testing.expect_value(t, log_.log_calls, 1)
+	testing.expect_value(t, log_.log_level, Log_Level.Info)
+	testing.expect_value(t, log_.log_fmt, cstring("x=%d\n"))
+}
+
+@(test)
+dummy_core_load_fails :: proc(t: ^testing.T) {
+	if !can_build_c() {
+		fmt.println("no C fixtures; skipping")
+		return
+	}
+	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
+	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
+	defer os.remove_all(dir)
+	log_ = {}
+	core, keep, ok := with_dummy(t, dir, .Load_Fails)
+	if !ok {return}
+	defer dynlib.unload_library(keep)
+	core_init(&core)
+	game := Game_Info{path = "g.bin"}
+	testing.expect(t, !core_load_game(&core, &game))
+	testing.expect(t, !core.game_loaded)
+	testing.expect(t, !core_load_game_special(&core, 1, {game}))
+	core_unload_game(&core) // nothing loaded: must not call retro_unload_game
+	unload_core(&core)
+	testing.expect_value(t, dummy_int(keep, "dummy_unload_count")^, 0)
+	testing.expect_value(t, dummy_int(keep, "dummy_deinit_count")^, 1)
+}
+
+@(test)
+dummy_core_load_game_special :: proc(t: ^testing.T) {
+	if !can_build_c() {
+		fmt.println("no C fixtures; skipping")
+		return
+	}
+	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
+	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
+	defer os.remove_all(dir)
+	log_ = {}
+	core, keep, ok := with_dummy(t, dir, .Special_OK)
+	if !ok {return}
+	defer dynlib.unload_library(keep)
+	core_init(&core)
+	games := [2]Game_Info{{path = "a.bin"}, {path = "b.bin"}}
+	testing.expect(t, core_load_game_special(&core, 1, games[:]))
+	testing.expect_value(t, dummy_int(keep, "dummy_special_count")^, 2)
+	testing.expect_value(t, dummy_int(keep, "dummy_loaded")^, 1)
+	core_unload_game(&core)
+	core_unload_game(&core) // second call is a no-op
+	testing.expect_value(t, dummy_int(keep, "dummy_unload_count")^, 1)
+	testing.expect(t, core_load_game_special(&core, 1, games[:]))
+	unload_core(&core) // runs retro_unload_game for the special game
+	testing.expect_value(t, dummy_int(keep, "dummy_unload_count")^, 2)
+	testing.expect(t, !core_load_game_special(&core, 1, games[:])) // inert after unload
+}
+
+@(test)
+load_directory_is_not_a_core :: proc(t: ^testing.T) {
+	dir, derr := os.make_directory_temp("", "retro_core_*", context.temp_allocator)
+	if !testing.expectf(t, derr == nil, "temp dir: %v", derr) {return}
+	defer os.remove_all(dir)
+	core, err := load_core(dir)
+	testing.expect_value(t, err, Load_Error.Library_Load_Failed)
+	unload_core(&core)
 }

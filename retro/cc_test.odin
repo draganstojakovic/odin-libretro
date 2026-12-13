@@ -68,6 +68,8 @@ Dummy_Variant :: enum {
 	Omit_Unserialize,
 	API_2,
 	Omit_Controller_Port,
+	Load_Fails,
+	Special_OK,
 }
 
 // File names (without extension) of the prebuilt dummy cores; tools/build_c_fixtures.py uses the same.
@@ -77,6 +79,8 @@ DUMMY_FIXTURE_NAMES := [Dummy_Variant]string {
 	.Omit_Unserialize     = "dummy_omit_unserialize",
 	.API_2                = "dummy_api2",
 	.Omit_Controller_Port = "dummy_omit_controller_port",
+	.Load_Fails           = "dummy_load_fails",
+	.Special_OK           = "dummy_special_ok",
 }
 
 @(rodata)
@@ -85,6 +89,8 @@ DUMMY_DEFINES := [Dummy_Variant]string {
 	.Omit_Unserialize     = "-DDUMMY_OMIT_UNSERIALIZE",
 	.API_2                = "-DDUMMY_API_VERSION=2",
 	.Omit_Controller_Port = "-DDUMMY_OMIT_CONTROLLER_PORT",
+	.Load_Fails           = "-DDUMMY_LOAD_FAILS",
+	.Special_OK           = "-DDUMMY_SPECIAL_OK",
 }
 
 // build_dummy_core returns the path of the dummy core library: the prebuilt one, or a fresh build
