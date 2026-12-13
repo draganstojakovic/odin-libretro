@@ -1,5 +1,5 @@
 # Tests odin-libretro on Linux and Windows x64 for every push to master and every pull request.
-# The Odin release is pinned and checked against a SHA-256 (the same pins as gen26).
+# The Odin release is pinned and checked against a SHA-256.
 name: CI
 
 on:
@@ -79,9 +79,12 @@ jobs:
         shell: pwsh
         run: |
           $env:RETRO_FIXTURES = "$env:RUNNER_TEMP\fixtures"
-          odin test retro -define:ODIN_TEST_THREADS=1 -vet-unused-imports
+          odin test retro -define:ODIN_TEST_THREADS=1 -vet -strict-style
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check
         shell: pwsh
-        run: odin check retro -vet -strict-style -no-entry-point
+        run: |
+          odin check retro -vet -strict-style -no-entry-point
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          odin check examples/minimal "-collection:odin-libretro=$PWD" -vet -strict-style

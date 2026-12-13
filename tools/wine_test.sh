@@ -4,17 +4,17 @@
 #
 # Everything lives in build-wine/ (wiped on every run, Wine prefix included). Needs wine, clang, lld-link,
 # odin, python3 and a folder with the Microsoft CRT and Windows SDK libraries and headers, as made by
-# xwin (`xwin splat`): RETRO_WINDOWS_MSVC (default: ~/.local/share/rondo-windows-toolchain/msvc).
+# xwin (`xwin splat`): RETRO_WINDOWS_MSVC (required).
 #
 # Wine is not Windows, but it runs the real Windows loader path (LoadLibrary) and the Windows C ABI.
 
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-MSVC=${RETRO_WINDOWS_MSVC:-$HOME/.local/share/rondo-windows-toolchain/msvc}
+MSVC=${RETRO_WINDOWS_MSVC:-}
 OUT=$ROOT/build-wine
 
-if [[ ! -d $MSVC/crt/lib || ! -d $MSVC/sdk/lib ]]; then
+if [[ -z $MSVC || ! -d $MSVC/crt/lib || ! -d $MSVC/sdk/lib ]]; then
     echo "No Windows CRT/SDK libraries at $MSVC. Set RETRO_WINDOWS_MSVC to an xwin 'splat' output folder." >&2
     exit 1
 fi
@@ -25,7 +25,7 @@ done
 rm -rf "$OUT"
 mkdir -p "$OUT/fixtures"
 
-# Odin wants a Windows SDK root of the shape lld expects; build a tiny one from links (as shisen-game does).
+# Odin wants a Windows SDK root of the shape lld expects; build a tiny one from links.
 SDK=$OUT/sysroot
 MSVC_VERSION=14.44.0
 SDK_VERSION=10.0.26100.0
@@ -44,7 +44,7 @@ LIBS="/libpath:$MSVC/crt/lib/x86_64 /libpath:$MSVC/sdk/lib/um/x86_64 /libpath:$M
 echo "== building the test exe (windows_amd64)"
 (cd "$ROOT" && odin build retro -build-mode:test \
     -target:windows_amd64 -linker:lld -windows-sdk-root:"$SDK" \
-    -vet-unused-imports -define:ODIN_TEST_THREADS=1 \
+    -vet -strict-style -define:ODIN_TEST_THREADS=1 \
     -extra-linker-flags:"$LIBS" -out:"$OUT/retro_test.exe")
 
 echo "== building the C fixtures with clang for x86_64-pc-windows-msvc"

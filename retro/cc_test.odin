@@ -7,7 +7,7 @@ import "core:testing"
 THIRD_PARTY :: #directory + "../third_party"
 TESTDATA :: #directory + "testdata"
 
-LIB_EXT :: ".dll" when ODIN_OS == .Windows else ".so"
+LIB_EXT :: ".dll" when ODIN_OS == .Windows else ".dylib" when ODIN_OS == .Darwin else ".so"
 EXE_EXT :: ".exe" when ODIN_OS == .Windows else ""
 
 // Fixtures are normally compiled here with the system C compiler. If RETRO_FIXTURES names a folder

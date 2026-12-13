@@ -3,10 +3,11 @@ ODIN ?= odin
 .PHONY: test check gen gen-check
 
 test:
-	$(ODIN) test retro -define:ODIN_TEST_THREADS=1 -vet-unused-imports
+	$(ODIN) test retro -define:ODIN_TEST_THREADS=1 -vet -strict-style
 
 check:
 	$(ODIN) check retro -vet -strict-style -no-entry-point
+	$(ODIN) check examples/minimal -collection:odin-libretro=$(CURDIR) -vet -strict-style
 
 gen:
 	python3 tools/gen.py
