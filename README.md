@@ -41,6 +41,22 @@ Pass a failed `Core` to `unload_core` to free `core.error`.
 `retro_set_controller_port_device` is optional, so `core.set_controller_port_device` may be nil.
 `unload_core` calls `retro_unload_game` (if `core_load_game` succeeded) and `retro_deinit` (if `core_init` ran), then closes the library.
 
+A complete, compiled example (load, pixel-format handshake, game data, three frames) is `examples/minimal/main.odin`:
+`odin run examples/minimal -collection:odin-libretro=$PWD -- core.so game.bin`.
+
+## Footguns (C ABI and lifetimes)
+
+- Environment callbacks are yours to write: the library does not dispatch the ~100 `ENVIRONMENT_*` commands. Answer `false` for
+  what you do not support. `environment_command(cmd)` strips the `EXPERIMENTAL`/`PRIVATE` flags if you need the bare number.
+- Strings and pointers a core returns (`System_Info`, `get_memory_data`, ...) point into the library and dangle after `unload_core`:
+  copy first. Strings and buffers you hand to a core (`Game_Info.path`/`data`, option values) must outlive their use by the core.
+- Set all six callbacks before `core_init` / `core_load_game`. Load games through `core_load_game` / `core_load_game_special`
+  so `unload_core` knows to call `retro_unload_game`.
+- One live `Core` per library file: the same file loaded twice shares the core's C globals.
+- `Log_Printf_Proc` is a C variadic callback. Odin cannot read C varargs: ignore `args` (print or store `fmt` only).
+- The header has no unions, no packed structs and no struct-by-value parameters or returns, so layout is plain C layout.
+- The one enum alias that is not generated is `RETROK_FIRST` (equal to `Key.UNKNOWN`); `tools/gen.py` fails if another appears.
+
 ## Layout and regeneration
 
 `constants.odin`, `enums.odin`, `callbacks.odin` and `structs.odin` are generated from the vendored
@@ -48,9 +64,14 @@ header by `python3 tools/gen.py`. Hand-written code: `helpers.odin`, `loader.odi
 `third_party/libretro.h` is the upstream RetroArch header (`RETRO_API_VERSION` 1) at
 commit `325b5cc96bdfe1ff67b184f95dd8c43c2638ebb2` of `libretro-common/include/libretro.h`; see `third_party/README.md`.
 
+## Prerequisites
+
+`odin` (builds and tests); a C compiler (`cc`/`gcc`/`clang`) for the tests; `python3` for `make gen`; for `tools/wine_test.sh`
+`wine`, `clang`, `lld-link` and an xwin `splat` folder (`RETRO_WINDOWS_MSVC`).
+
 ## Platforms
 
-Linux (x86-64) and Windows (x64) are tested. macOS is not a target (the code is OS-neutral but nothing is run there).
+Linux (x86-64) and Windows (x64) are tested. macOS is not a target (the code is OS-neutral and fixtures use `.dylib` there, but no CI runs it).
 32-bit builds are untested. Layouts are compared against the C ABI of the platform the tests run on.
 
 ## Tests
@@ -59,8 +80,8 @@ Renames of generated identifiers are breaking changes: the package is pre-1.0 an
 `make gen-check` fails if the committed generated files differ from `tools/gen.py` output.
 
 ```
-make test    # odin test retro -define:ODIN_TEST_THREADS=1 -vet-unused-imports
-make check
+make test    # odin test retro -define:ODIN_TEST_THREADS=1 -vet -strict-style
+make check   # also compiles examples/minimal
 ```
 
 On Linux the tests compile C with `cc`/`gcc`/`clang` (skipped if none is installed). On Windows no compiler is called by the
